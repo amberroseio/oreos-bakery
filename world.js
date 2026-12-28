@@ -236,7 +236,7 @@ export function createWorld(host) {
   scene.add(sun);
   const camera=new THREE.OrthographicCamera(-8,8,6,-6,.1,100);
   camera.position.set(5,13,21);
-  camera.lookAt(0, .63, -.27);
+  camera.lookAt(0, .79, -.27);
   const repair=makeRoom(scene);
   const cookieHead=makeCookie(scene);
   const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#a69652',size:1.18,spotted:true });

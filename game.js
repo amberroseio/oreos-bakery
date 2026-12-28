@@ -523,6 +523,7 @@ try {
   $('start').textContent=state.met?'Continue baking →':'Open the bakery →';
   $('start').addEventListener('click',()=>{
     playing=true;
+    $('intro').closest('.stage').classList.add('is-playing');
     $('intro').hidden=true;
     $('stations').hidden=false;
     $('room-label').hidden=false;

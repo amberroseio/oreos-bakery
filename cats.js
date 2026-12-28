@@ -282,6 +282,7 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
     root,
     pose(actor, time, moving, reduced) {
       root.position.set(actor.x, actor.y, actor.z);
+      shadow.position.y=.023-(actor.lift || 0);
       root.rotation.y = actor.facing;
       const beat = (actor.steps || 0) * 7.4;
       const running = actor.running;

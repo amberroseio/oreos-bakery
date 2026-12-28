@@ -1,5 +1,5 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=curve';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=village';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=touch';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=touch';
 import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
@@ -24,12 +24,15 @@ const actor = {x:0, y:0, z:3.33, facing:2.65, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
 const soundButton=$('sound');
+const quickSound=$('quick-sound');
+const hopButton=$('hop');
 function showSoundSetting(muted) {
   soundButton.textContent=muted?'Sound effects off':'Sound effects on';
-  soundButton.setAttribute('aria-pressed',String(!muted));
+  for(const button of [soundButton,quickSound]) button.setAttribute('aria-pressed',String(!muted));
+  $('sound-icon').textContent=muted?'🔇':'🔊';
 }
 showSoundSetting(effectsMuted());
-soundButton.addEventListener('click',()=>showSoundSetting(toggleEffects()));
+for(const button of [soundButton,quickSound]) button.addEventListener('click',()=>showSoundSetting(toggleEffects()));
 const touchMove={x:0,z:0};
 let stickPointer=null;
 
@@ -58,15 +61,19 @@ function steer(event) {
 
 stick.addEventListener('pointerdown',event=>{
   if(stickPointer!==null || event.button!==0) return;
+  event.preventDefault();
   stickPointer=event.pointerId;
   stick.setPointerCapture(stickPointer);
   steer(event);
 });
-stick.addEventListener('pointermove',event=>{
-  if(event.pointerId===stickPointer) steer(event);
+window.addEventListener('pointermove',event=>{
+  if(event.pointerId!==stickPointer) return;
+  if(event.pointerType==='mouse' && event.buttons===0) stopStick();
+  else steer(event);
 });
-stick.addEventListener('lostpointercapture',stopStick);
-stick.addEventListener('pointerup',event=>{ if(event.pointerId===stickPointer) stopStick(); });
+for(const type of ['pointerup','pointercancel']) {
+  window.addEventListener(type,event=>{ if(event.pointerId===stickPointer) stopStick(); });
+}
 const state = {met:false, power:false, taught:false, coins:0, stock:[], repaired:[]};
 
 try {
@@ -84,6 +91,27 @@ try {
 let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
 let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
 let goalStation=null;
+const hopDuration=.43;
+let hopTime=hopDuration;
+
+function hop() {
+  if(!playing || panel.open || hopTime<hopDuration) return;
+  hopTime=0;
+  hopButton.setAttribute('aria-disabled','true');
+}
+
+hopButton.addEventListener('pointerdown',event=>{
+  if(event.button!==0) return;
+  event.preventDefault();
+  hop();
+});
+hopButton.addEventListener('click',event=>{ if(event.detail===0) hop(); });
+
+$('pause').addEventListener('click',()=>{
+  show('OREO’S BAKERY','Paused');
+  choice('Resume',backToBakery,body,'primary').focus();
+  choice('How to play',showControls);
+});
 const actionPrompt=$('interact');
 
 $('hud-goal').addEventListener('click',()=>{
@@ -96,6 +124,8 @@ actionPrompt.addEventListener('click',()=>{
 
 function setArea(next) {
   area=next;
+  hopTime=hopDuration;
+  hopButton.removeAttribute('aria-disabled');
   const outside=next==='village';
   stations=outside?villageStations:bakeryStations;
   walkable=outside?villageWalkable:bakeryWalkable;
@@ -218,13 +248,14 @@ function show(label,title) {
 function backToBakery() { panel.close(); }
 $('close').addEventListener('click',backToBakery);
 panel.addEventListener('close',()=>{ keys.clear(); });
-$('guide').addEventListener('click',()=>{
+$('guide').addEventListener('click',showControls);
+function showControls() {
   show('CONTROLS','How to play');
-  copy('Move with the round joystick, WASD, or the arrows. Press E near a station, or tap the station and Oreo will walk there.');
+  copy('Drag the left stick or use WASD to move. Tap Hop or press Space to hop. When you reach a station, tap the action button or press E.');
   copy('Talk to Cookie, then use the baking table. Catch the ingredients, whisk the batter, then pull your tray out at the recipe heat. Sell batches for coins. Complete the three repair puzzles to save the bakery.');
   copy('Use Village lane to head outside. Click the ground to walk, or choose a landmark from the village map. Your bakery progress saves in this browser.');
-  choice('Back',backToBakery,body,'primary');
-});
+  choice('Back to the bakery',backToBakery,body,'primary');
+}
 
 function cookie() {
   if(!state.met) {
@@ -546,6 +577,10 @@ window.addEventListener('keydown',event=>{
     event.preventDefault();
     keys.add(event.code);
   }
+  if(event.code==='Space' && !event.repeat && !event.target.closest?.('button,a,input')) {
+    event.preventDefault();
+    hop();
+  }
   if(event.code==='KeyE' && !event.repeat) {
     const station=getNear();
     if(station) interact(station);
@@ -603,7 +638,12 @@ function frame(now) {
   last=now;
   if(playing && !panel.open) {
     updateActor(dt);
-    actor.y=area==='village'?villageFloor(actor.x,actor.z):0;
+    if(hopTime<hopDuration) {
+      hopTime=Math.min(hopDuration,hopTime+dt);
+      if(hopTime===hopDuration) hopButton.removeAttribute('aria-disabled');
+    }
+    actor.lift=hopTime<hopDuration ? Math.sin(Math.PI*hopTime/hopDuration)*(reduced.matches?.23:.57) : 0;
+    actor.y=(area==='village'?villageFloor(actor.x,actor.z):0)+actor.lift;
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
     const near=destination ? null : getNear();
     updatePrompt(panel.open ? null : near);
@@ -645,13 +685,13 @@ try {
     prepareEffects();
     playing=true;
     document.body.classList.add('playing');
-    $('journal').hidden=false;
+    for(const control of [$('journal'),quickSound,$('pause'),hopButton]) control.hidden=false;
     stick.hidden=false;
     $('intro').hidden=true;
     $('stations').hidden=false;
     $('room-label').hidden=false;
     $('hud-goal').hidden=false;
-    $('journal').focus({preventScroll:true});
+    document.querySelector('.stage').focus({preventScroll:true});
   });
   requestAnimationFrame(frame);
 } catch (error) {

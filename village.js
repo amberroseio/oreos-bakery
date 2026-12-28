@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { shape } from './cats.js';
+import { shape } from './cats.js?v=hop';
 
 export const villageStations = [
   {id:'home', name:'Oreo’s Bakery', x:-7.3, z:4.0, mx:-7.3, my:3.7, mz:2.95},

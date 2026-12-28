@@ -142,3 +142,33 @@ body.playing{overflow:hidden}
 }
 @media(pointer:coarse){.interact-prompt kbd{display:none}}
 .notebook-sound{margin-top:12px;justify-self:start;grid-column:1/-1}
+
+.tool-icon,.touch-tool,.hop-control{display:none}
+.wallet .wallet-word{color:inherit}
+.stage:focus{outline:none}
+@media(max-width:730px),(pointer:coarse){
+  .playing .top{padding:8px max(9px,env(safe-area-inset-right)) 5px max(9px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top))}
+  .playing .top-actions{gap:5px}
+  .playing .wallet{min-width:42px;padding:6px;font-size:.73rem;text-align:center}
+  .playing .wallet-word,.playing .tool-label,.playing #guide{display:none}
+  .playing .tool-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;flex:none;background:#684455e8;color:#fff5e7;border:1px solid #fff7e8a0;box-shadow:0 2px 6px #59334125;font-size:1.03rem}
+  .playing .tool-icon{display:inline}
+  .playing #room-label{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}
+  .playing .hud-goal{top:calc(max(8px,env(safe-area-inset-top)) + 86px)}
+  .playing .notebook{top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
+  .playing footer{display:none}
+  .playing .move-stick{left:calc(15px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:clamp(98px,27vw,145px);background:#fff4e92f;border:2px solid #fff3e896;box-shadow:inset 0 0 0 7px #fff4ee26,0 5px 15px #4b324c23}
+  .playing .move-stick span{inset:26%;background:#fff4edb0;color:#784253}
+  .hop-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:fixed;z-index:2;right:calc(16px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:clamp(76px,21vw,112px);aspect-ratio:1;border:1px solid #9e634c;border-radius:50%;background:#ffd690;color:#533344;box-shadow:0 6px 0 #b87b59,0 10px 20px #492f4033;font-weight:850;line-height:1;touch-action:none;user-select:none}
+  .hop-control span{font-size:1.25em}
+  .hop-control:active{transform:translateY(3px);box-shadow:0 3px 0 #b87b59}
+  .playing .interact-prompt{bottom:calc(33px + clamp(76px,21vw,112px) + env(safe-area-inset-bottom));max-width:calc(100% - 65px);min-height:48px;font-size:.92rem}
+  .playing #toast{bottom:calc(88px + clamp(76px,21vw,112px) + env(safe-area-inset-bottom))}
+  dialog .choice,dialog .primary{min-height:46px}
+  dialog .close{width:44px;height:44px}
+}
+@media(max-width:380px){
+  .playing .brand{font-size:0;padding:3px}
+  .playing .brand .logo{width:26px;height:26px}
+}
+.hop-control[aria-disabled="true"]{box-shadow:0 3px 0 #b87b59,0 7px 14px #492f4033}

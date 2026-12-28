@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { makeCat, shape } from './cats.js';
-import { makeVillage } from './village.js?v=village';
+import { makeCat, shape } from './cats.js?v=hop';
+import { makeVillage } from './village.js?v=touch';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 24, 16);

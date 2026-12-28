@@ -6,10 +6,10 @@ A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* des
 
 - Drag the circular joystick or use WASD or the arrow keys. Press E to use a nearby station.
 - Click or tap the ground to walk there. Click or tap a station to walk there and interact.
-- Use Village lane to visit Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
+- Follow the lantern path at the curved bakery entrance to Village lane and Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
 - Move the bowl to catch ingredients. Whisk in smooth circles, turn the oven dial to the recipe heat, then drag the tray out. The arrow keys work on the bowl and oven dial, and you can tap Whisk at a steady pace.
 - Sell batches at the counter. Restore the bakery by fitting stained-glass panes, reconnecting heat pipes, and balancing the hanging sign.
-- Progress is saved in the browser.
+- Progress is saved in the browser. Toggle baking sound effects in the Notebook.
 
 Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s rigged cat model and walk animation. WebGL 2 is required. The Three.js license is included in `vendor`.
 

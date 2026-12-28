@@ -141,3 +141,4 @@ body.playing{overflow:hidden}
   .playing #toast{bottom:109px}
 }
 @media(pointer:coarse){.interact-prompt kbd{display:none}}
+.notebook-sound{margin-top:12px;justify-self:start;grid-column:1/-1}

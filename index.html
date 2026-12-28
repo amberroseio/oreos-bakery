@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf1e5">
   <title>Oreo’s Bakery</title>
-  <link rel="stylesheet" href="./style.css?v=prompts">
+  <link rel="stylesheet" href="./style.css?v=curve">
 </head>
 <body>
   <div class="shell">
@@ -43,6 +43,7 @@
         <div class="goal"><span class="small">UP NEXT</span><strong id="goal">Talk to Cookie</strong><p id="goal-copy">She’s waiting by the window.</p></div>
         <div class="repairs"><div class="repairs-heading"><h3>Bakery repairs</h3><output id="repair-count">0 / 3</output></div><div class="progress" aria-hidden="true"><i></i><i></i><i></i></div><ul id="repair-list"></ul></div>
         <div class="stock"><span aria-hidden="true">♨</span><div><h3>Ready to sell</h3><p id="stock">The display is empty.</p></div></div>
+        <button id="sound" class="quiet notebook-sound" type="button" aria-pressed="true">Sound effects on</button>
       </aside>
     </main>
     <div id="move-stick" class="move-stick" aria-hidden="true" hidden><span>✥</span></div>
@@ -53,6 +54,6 @@
     <h2 id="panel-title"></h2>
     <div id="panel-body"></div>
   </dialog>
-  <script type="module" src="./game.js?v=prompts"></script>
+  <script type="module" src="./game.js?v=curve"></script>
 </body>
 </html>

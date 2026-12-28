@@ -1,6 +1,8 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=village';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=curve';
 import { villageStations, villageWalkable, villageFloor } from './village.js?v=village';
-import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=drag';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
+
+import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
 
 const recipes = [
   {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, heat:170, order:['Butter','Sugar','Flour']},
@@ -21,6 +23,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const actor = {x:0, y:0, z:3.33, facing:2.65, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
+const soundButton=$('sound');
+function showSoundSetting(muted) {
+  soundButton.textContent=muted?'Sound effects off':'Sound effects on';
+  soundButton.setAttribute('aria-pressed',String(!muted));
+}
+showSoundSetting(effectsMuted());
+soundButton.addEventListener('click',()=>showSoundSetting(toggleEffects()));
 const touchMove={x:0,z:0};
 let stickPointer=null;
 
@@ -92,7 +101,7 @@ function setArea(next) {
   walkable=outside?villageWalkable:bakeryWalkable;
   route=[];
   destination=null;
-  Object.assign(actor,outside?{x:-7.30,y:0,z:4.55,facing:2.65}:{x:3.65,y:0,z:3.65,facing:.18});
+  Object.assign(actor,outside?{x:-7.30,y:0,z:4.55,facing:2.65}:{x:5.48,y:0,z:4.86,facing:.42});
   $('area-name').textContent=outside?'Sakura village':'The bakery';
   $('map').hidden=!outside;
   $('stations').setAttribute('aria-label',outside?'Village landmarks':'Bakery stations');
@@ -293,6 +302,7 @@ function whiskBatter(recipe,clean) {
     if(speed<lower) feedback.textContent='A little quicker. The batter is still lumpy.';
     else if(speed>upper) feedback.textContent='Ease up. Keep the whisk moving smoothly.';
     else {
+      effect('whisk');
       volume=Math.min(5,volume+amount);
       progress.value=volume;
       bowl.style.setProperty('--mixed',volume/5);
@@ -461,7 +471,7 @@ function clearBetween(a,b) {
 function pathTo(start,end) {
   if(clearBetween(start,end)) return [end];
   const spacing=.38;
-  const [size,rows]=area==='village'?[72,55]:[34,26];
+  const [size,rows]=area==='village'?[72,55]:[46,37];
   const offsetX=(size-1)/2,offsetZ=(rows-1)/2;
   const point=(x,z)=>({x:(x-offsetX)*spacing,z:(z-offsetZ)*spacing});
   const from=[Math.round(start.x/spacing+offsetX),Math.round(start.z/spacing+offsetZ)];
@@ -632,6 +642,7 @@ try {
   $('start').disabled=false;
   $('start').textContent=state.met?'Continue baking →':'Open the bakery →';
   $('start').addEventListener('click',()=>{
+    prepareEffects();
     playing=true;
     document.body.classList.add('playing');
     $('journal').hidden=false;

@@ -29,7 +29,7 @@ function celShade(scene, cookie) {
     const source=mesh.material;
     if(!converted.has(source)) {
       converted.set(source,new THREE.MeshToonMaterial({
-        color:source.color, side:source.side, vertexColors:source.vertexColors,
+        color:source.color, side:source.side, vertexColors:source.vertexColors, map:source.map,
         gradientMap:shadeRamp
       }));
     }
@@ -99,7 +99,7 @@ export const stations = [
   { id:'window', name:'Window', x:-4.2, z:-2.75, mx:-3.9, my:3.45, mz:-4.55 },
   { id:'oven', name:'Oven', x:3.55, z:-2.13, mx:3.65, my:3, mz:-3.75 },
   { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 },
-  { id:'outside', name:'Village lane', x:3.9, z:3.9, mx:3.7, my:.66, mz:4.15 }
+  { id:'outside', name:'Village lane', x:5.48, z:4.86, mx:5.8, my:.72, mz:5.05 }
 ];
 
 const furniture = [
@@ -111,9 +111,118 @@ const furniture = [
   { x:-5.85, z:-3.5, w:.39, d:.39 }
 ];
 
-export function walkable(x, z) {
-  return Math.abs(x) <= 6.38 && z >= -4.65 && z <= 4.28 &&
-    furniture.every(item => Math.abs(x - item.x) > item.w + .26 || Math.abs(z - item.z) > item.d + .26);
+const footprint=new THREE.Shape();
+footprint.moveTo(-6.80,3.95);
+footprint.bezierCurveTo(-5.98,5.50,-3.85,5.50,-1.38,5.38);
+footprint.bezierCurveTo(1.63,5.65,4.84,5.45,6.55,4.65);
+footprint.bezierCurveTo(7.10,4.18,7.22,2.34,7.02,1.03);
+footprint.bezierCurveTo(7.06,-.94,6.30,-2.65,4.80,-3.52);
+footprint.bezierCurveTo(3.72,-4.49,2.79,-6.02,.76,-6.09);
+footprint.bezierCurveTo(-2.77,-6.33,-5.60,-5.48,-6.62,-3.81);
+footprint.bezierCurveTo(-7.56,-2.24,-7.38,2.54,-6.80,3.95);
+const boundary=footprint.getPoints(14);
+
+const wall=new THREE.CatmullRomCurve3([
+    point(-6.8,0,-1.65),point(-6.85,0,-3.32),point(-6.28,0,-4.7),
+    point(-4.65,0,-5.23),point(-2.1,0,-5.31),point(.52,0,-5.37),
+    point(3.39,0,-5.22),point(5.40,0,-4.63),point(6.46,0,-3.35)
+  ]).getPoints(56);
+
+function behindCounterWall(x,z) {
+  if(z>-1.6) return false;
+  if(x<-6.61) return true;
+  for(let i=1;i<wall.length;i++) {
+    const a=wall[i-1],b=wall[i];
+    if(x<=a.x || x>b.x) continue;
+    const face=a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x);
+    if(z<face+.23) return true;
+  }
+  return false;
+}
+
+export function walkable(x,z) {
+  const patio=((x-5.25)/2.8)**2+((z-4.72)/1.74)**2<1;
+  let inside=false;
+  for(let i=0,j=boundary.length-1;i<boundary.length;j=i++) {
+    const a=boundary[i],b=boundary[j],y=-z*1.045;
+    if((a.y>y)!==(b.y>y) && x*1.045<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
+  }
+  if(!patio && (!inside || behindCounterWall(x,z))) return false;
+  return furniture.every(item=>Math.abs(x-item.x)>item.w+.26 || Math.abs(z-item.z)>item.d+.26);
+}
+
+function floorTexture() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  const colors=['#e8b787','#edc298','#e8bd95','#efcda8','#e1ab88'];
+  for(let row=0;row<16;row++) for(let col=-1;col<4;col++) {
+    const x=col*128+(row%3)*38,y=row*32;
+    ctx.fillStyle=colors[(row*7+col+5)%colors.length];
+    ctx.fillRect(x,y,128,32);
+    ctx.strokeStyle='#9c665849';
+    ctx.strokeRect(x,y,128,32);
+    ctx.beginPath();
+    ctx.moveTo(x+10,y+12);
+    ctx.bezierCurveTo(x+44,y+18,x+74,y+8,x+116,y+14);
+    ctx.stroke();
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  return texture;
+}
+
+function curvedBakery(scene) {
+  oval(scene,'#a5b794',0,-.35,.13,8.08,.29,6.55);
+  oval(scene,'#d0b890',5.25,-.12,4.72,2.75,.105,1.73);
+  const rim=new THREE.ExtrudeGeometry(footprint,{depth:.23,bevelEnabled:true,bevelThickness:.047,bevelSize:.067,bevelSegments:2,curveSegments:14});
+  rim.rotateX(-Math.PI/2);
+  shape(scene,rim,'#aa6d78',0,-.278,0,1,1,1);
+
+  const boards=new THREE.ShapeGeometry(footprint,14);
+  for(let i=0;i<boards.attributes.uv.count;i++) {
+    const uv=boards.attributes.uv;
+    uv.setXY(i,uv.getX(i)/8,uv.getY(i)/6);
+  }
+  boards.rotateX(-Math.PI/2);
+  const floor=shape(scene,boards,'#fff5e8',0,.003,0,1,1,1);
+  floor.material=floor.material.clone();
+  floor.material.map=floorTexture();
+  floor.castShadow=false;
+
+  const top=i=>2.30+1.59*Math.sin(Math.PI*i/(wall.length-1))**.54;
+  function band(color,low,high,depth) {
+    const positions=[],triangles=[];
+    for(const [i,p] of wall.entries()) {
+      positions.push(p.x,low(i),p.z+depth,p.x,high(i),p.z+depth);
+      if(i<wall.length-1) triangles.push(i*2,i*2+2,i*2+1,i*2+1,i*2+2,i*2+3);
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setIndex(triangles);
+    geometry.computeVertexNormals();
+    const mesh=shape(scene,geometry,color,0,0,0,1,1,1);
+    mesh.material=mesh.material.clone();
+    mesh.material.side=THREE.DoubleSide;
+  }
+  band('#f4d5b6',()=>.01,top,0);
+  band('#d997a3',()=>.04,()=>.93,.048);
+  line(scene,'#9b6171',wall.map((p,i)=>point(p.x,top(i),p.z)),.088);
+  for(const y of [.10,.94]) line(scene,'#a66a77',wall.map(p=>point(p.x,y,p.z+.06)),.053);
+  for(let i=1;i<wall.length;i+=2) box(scene,'#eeb1b4',wall[i].x,.5,wall[i].z+.069,.028,.69,.037);
+
+  for(let i=0;i<6;i++) drum(scene,i%2?'#beaaa0':'#d2b8a0',4.37+i*.55,.008,3.84+i*.36,.40,.053,.28).rotation.y=i*.53;
+  for(const [x,z] of [[-6.86,.6],[-5.81,4.26],[.85,5.82],[6.91,3.39],[7.38,4.84]]) {
+    oval(scene,'#90a782',x,-.037,z,.43,.13,.37);
+    for(let i=0;i<3;i++) oval(scene,i%2?'#edb2be':'#e2a3b6',x+(i-1)*.19,.065,z+Math.sin(i*2)*.16,.078,.056,.075);
+  }
+  for(const x of [4.91,6.50]) {
+    box(scene,'#855764',x,.61,5.83,.105,1.22,.13);
+    oval(scene,'#eaa0a0',x,1.27,5.83,.20,.23,.19);
+    drum(scene,'#845969',x,1.48,5.83,.157,.057);
+    drum(scene,'#845969',x,1.07,5.83,.137,.057);
+  }
 }
 
 function table(scene, x, z, w, d, height, top, base) {
@@ -208,18 +317,7 @@ function makeCookie(scene) {
 }
 
 function makeRoom(scene) {
-  const floor = ['#e9b38d','#dfa37f','#efbb94','#e4a883','#eab68e'];
-  box(scene,'#9a5860',0,-.34,-.25,14.15,.46,10.65);
-  for (let z=0;z<15;z++) for(let x=0;x<8;x++) {
-    box(scene,floor[(x*3+z*7)%floor.length],(x-3.5)*1.746,-.095,(z-7)*.682-.25,1.737,.18,.675);
-  }
-  box(scene,'#f6d8bb',0,2.09,-5.27,14.13,4.2,.24);
-  box(scene,'#eabfc1',-7,1.87,-3.17,.22,3.74,4.25);
-  box(scene,'#d4999f',0,.55,-5.12,14,.99,.13);
-  box(scene,'#af6b77',0,1.05,-5.02,14,.11,.18);
-  box(scene,'#b77279',0,.14,-5.0,14,.2,.16);
-  box(scene,'#fff1d7',0,4.09,-5.08,14,.19,.15);
-  for (let x=-6.7;x<7;x+=.53) box(scene,'#e6adb2',x,.58,-5.035,.032,.82,.047);
+  curvedBakery(scene);
 
   const windowGroup = new THREE.Group();
   windowGroup.position.set(-3.94,2.53,-5.03);
@@ -252,11 +350,13 @@ function makeRoom(scene) {
   }
   plant(scene,-5.86,0,-3.5);
 
-  box(scene,'#ba747f',0,.017,1.45,5.72,.024,2.75);
-  box(scene,'#e1a5a7',0,.032,1.45,5.51,.014,2.53);
-  for(let i=-7;i<=7;i++) {
-    const stitch=box(scene,'#f3c6bd',i*.35,.043,2.51,.18,.013,.075);
-    stitch.rotation.y=.35;
+  drum(scene,'#ad7281',0,.010,1.45,2.65,.017,1.39);
+  drum(scene,'#dc98a2',0,.022,1.45,2.50,.013,1.26);
+  for(let i=0;i<34;i++) {
+    const angle=i*Math.PI*2/34;
+    const stitch=box(scene,'#f4c5bf',Math.cos(angle)*2.32,.032,1.45+Math.sin(angle)*1.07,.11,.008,.036);
+    stitch.rotation.y=-angle+.28;
+    stitch.castShadow=false;
   }
   table(scene,0,-.65,3.2,1.84,1.25,cream,'#a85f6d');
   const bowl = shape(scene,bowlShape,'#8bb8ad',-.52,1.54,-.63,.43,.45,.43);
@@ -301,8 +401,6 @@ function makeRoom(scene) {
   box(sign,'#9a6a65',.12,-.05,.168,.42,.048,.025);
   box(sign,'#9a6a65',.17,.09,.168,.53,.048,.025);
 
-  const mat=box(scene,'#82a599',3.9,.015,4.14,1.38,.03,.51);
-  mat.castShadow=false;
   return repaired => {
     crack.visible=!repaired.includes('window');
     for(const pane of glass) pane.material = materials[repaired.includes('window') ? 'glassWarm' : 'glassCool'];
@@ -321,7 +419,7 @@ export function createWorld(host) {
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.setClearColor('#f1c8c0');
+  renderer.setClearColor('#e7ddca');
   host.append(renderer.domElement);
   const scene=new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#fff1ea','#ac799f',2.15));
@@ -361,7 +459,7 @@ export function createWorld(host) {
   function view() {
     const aspect=width/height;
     const villageView=area==='village';
-    const halfHeight=villageView ? 8.0 : Math.max(5.92,8.35/aspect);
+    const halfHeight=villageView ? 8.0 : Math.max(6.20,8.52/aspect);
     camera.left=-halfHeight*aspect;
     camera.right=halfHeight*aspect;
     camera.top=halfHeight;
@@ -398,7 +496,7 @@ export function createWorld(host) {
       area=next;
       bakery.visible=next==='bakery';
       village.visible=!bakery.visible;
-      renderer.setClearColor(bakery.visible?'#f1c8c0':'#cedcc0');
+      renderer.setClearColor(bakery.visible?'#e7ddca':'#cedcc0');
       const extent=bakery.visible?9:16;
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
       sun.shadow.camera.updateProjectionMatrix();

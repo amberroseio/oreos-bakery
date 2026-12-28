@@ -1,3 +1,5 @@
+import { effect } from './effects.js';
+
 const food = { Butter:'🧈', Sugar:'🍬', Flour:'🌾', Eggs:'🥚', Strawberries:'🍓', Milk:'🥛', Cinnamon:'🪵' };
 const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
 
@@ -120,6 +122,7 @@ export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) 
     drawIngredient();
     if(fall<1) return;
     if(Math.abs(position-lane())<=.143) {
+      effect('catch');
       chips[index].classList.add('caught');
       chips[index].setAttribute('aria-label',ingredients[index]+' caught');
       feedback.textContent=ingredients[index]+' in the bowl!';
@@ -170,7 +173,9 @@ export function bakeTray(parent,recipe,complete) {
   parent.append(chamber,consolePanel,feedback);
 
   function setHeat(next) {
-    setpoint=clamp(Math.round(next/5)*5,130,230);
+    const settingValue=clamp(Math.round(next/5)*5,130,230);
+    if(settingValue!==setpoint) effect('dial');
+    setpoint=settingValue;
     setting.textContent='Dial '+setpoint+'°C';
     dial.setAttribute('aria-valuenow',String(setpoint));
     dial.style.setProperty('--dial-angle',(-135+270*(setpoint-130)/100)+'deg');
@@ -194,6 +199,7 @@ export function bakeTray(parent,recipe,complete) {
     if(taken) return;
     if(Math.abs(heat-recipe.heat)<=3) {
       taken=true;
+      effect('tray');
       complete();
       return;
     }
@@ -228,6 +234,7 @@ export function bakeTray(parent,recipe,complete) {
     const ready=Math.abs(heat-recipe.heat)<=3;
     if(ready!==wasReady) {
       chamber.classList.toggle('is-ready',ready);
+      if(ready) effect('ready');
       feedback.textContent=ready?'At recipe heat. Pull the tray to the right.':'The oven temperature is changing.';
       wasReady=ready;
     }
@@ -257,6 +264,7 @@ export function repairWindow(parent,complete) {
       return;
     }
     const slot=sockets.get(kind);
+    effect('glass');
     slot.classList.add('fitted');
     slot.disabled=true;
     const tile=tiles.get(kind);

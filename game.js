@@ -55,6 +55,16 @@ function copy(value) {
   body.append(node('p',value));
 }
 
+function portrait(character, value) {
+  const card=node('div','','dialogue');
+  const image=node('div','','portrait '+character.toLowerCase());
+  image.setAttribute('aria-hidden','true');
+  const speech=node('div');
+  speech.append(node('span',character,'small'),node('p',value));
+  card.append(image,speech);
+  body.append(card);
+}
+
 function toast(message) {
   $('toast').textContent=message;
   clearTimeout(toastTimer);
@@ -152,7 +162,7 @@ function mix(order, complete, mistake) {
 function cookie() {
   if(!state.met) {
     show('COOKIE','Can we save the bakery?');
-    copy('“The window is cracked, the oven needs work, and our sign is crooked. If we can sell enough treats to fix everything, we can stay open. Oreo, want to try my butter cookie recipe?”');
+    portrait('Cookie','“The window is cracked, the oven needs work, and our sign is crooked. If we can sell enough treats to fix everything, we can stay open. Oreo, want to try my butter cookie recipe?”');
     choice('Let’s bake',()=>{
       state.met=true;
       save();
@@ -162,18 +172,18 @@ function cookie() {
   }
   if(state.power && !state.taught) {
     show('COOKIE','Teach Cookie to bake');
-    copy('“You made the batter sparkle! Can you show me what goes into strawberry cake? I’ll help with every batch after that.”');
+    portrait('Cookie','“You made the batter sparkle! Can you show me what goes into strawberry cake? I’ll help with every batch after that.”');
     mix(recipes[1].order,()=>{
       state.taught=true;
       save();
       show('COOKIE','You make a good team');
-      copy('Cookie will help finish every batch you make from now on. Her extra treats earn 8 more coins per sale.');
+      portrait('Cookie','Cookie will help finish every batch you make from now on. Her extra treats earn 8 more coins per sale.');
       choice('Back to the bakery',backToBakery,body,'primary');
     });
     return;
   }
   show('COOKIE',state.taught?'Oreo’s baking partner':'The mixing bowl is ready');
-  copy(state.taught?'“I’ll box up an extra treat with each batch. You do the magic, and I’ll make sure every box looks lovely.”':'“I left everything you need on the baking table. Start with butter cookies.”');
+  portrait('Cookie',state.taught?'“I’ll box up an extra treat with each batch. You do the magic, and I’ll make sure every box looks lovely.”':'“I left everything you need on the baking table. Start with butter cookies.”');
   choice('Back to the bakery',backToBakery,body,'primary');
 }
 
@@ -243,7 +253,11 @@ function finishBatch(recipe, perfect) {
   save();
   magicUntil=performance.now()+2700;
   show(discovered?'PURRFECT BAKING':'BATCH COMPLETE',discovered?'Oreo discovers her superpower!':recipe.name+' are ready');
-  copy(discovered?'Golden sparks leap from Oreo’s paws as she bakes. She can now use Purrfect Baking to pull a tray at just the right moment. Go show Cookie!':perfect?'A purrfect batch. Your treats are ready to sell with a 6-coin bonus.':'Your treats are ready to sell at the counter.');
+  if(discovered) {
+    portrait('Oreo','Golden sparks leap from Oreo’s paws as she bakes. She can now use Purrfect Baking to pull a tray at just the right moment. Go show Cookie!');
+  } else {
+    copy(perfect?'A purrfect batch. Your treats are ready to sell with a 6-coin bonus.':'Your treats are ready to sell at the counter.');
+  }
   choice('Back to the bakery',()=>{
     magicUntil=performance.now()+2700;
     backToBakery();
@@ -274,7 +288,7 @@ function finishRepair(repair) {
   if(state.repaired.length===repairs.length) {
     show('BAKERY RESTORED','The bakery is saved!');
     copy('Morning light spills through the new window. Cookie puts a fresh cake in the display, the oven is warm, and the repaired sign is ready to welcome customers.');
-    copy('“We did it, Oreo. There’s room on the menu for whatever you want to bake next.”');
+    portrait('Cookie','“We did it, Oreo. There’s room on the menu for whatever you want to bake next.”');
     choice('Keep baking',backToBakery,body,'primary');
     return;
   }

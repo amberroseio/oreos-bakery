@@ -6,6 +6,56 @@ const ball = new THREE.SphereGeometry(1, 24, 16);
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 32);
 const bowlShape = new THREE.CylinderGeometry(1, .58, 1, 32, 1, true);
 const wood = '#a35f50', darkWood = '#814951', cream = '#fff0d5';
+const shadeRamp = new THREE.DataTexture(new Uint8Array([58, 98, 153, 210, 255]), 5, 1, THREE.RedFormat);
+shadeRamp.minFilter = shadeRamp.magFilter = THREE.NearestFilter;
+shadeRamp.generateMipmaps = false;
+shadeRamp.needsUpdate = true;
+const outlines = new THREE.MeshBasicMaterial({ color:'#503546', side:THREE.BackSide });
+outlines.onBeforeCompile = shader => {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    '#include <begin_vertex>\ntransformed += normal * 0.025;'
+  );
+};
+const inkEdges = new THREE.LineBasicMaterial({color:'#6f4252',transparent:true,opacity:.58});
+const boxEdges = new THREE.EdgesGeometry(cube);
+
+function celShade(scene, cookie) {
+  const converted = new Map();
+  const characterMeshes=[];
+  scene.traverse(mesh => {
+    if(!mesh.isMesh || !mesh.material.isMeshStandardMaterial) return;
+    const source=mesh.material;
+    if(!converted.has(source)) {
+      converted.set(source,new THREE.MeshToonMaterial({
+        color:source.color, side:source.side, vertexColors:source.vertexColors,
+        gradientMap:shadeRamp
+      }));
+    }
+    mesh.material=converted.get(source);
+    let owner=mesh.parent;
+    while(owner && owner!==cookie) owner=owner.parent;
+    if(owner===cookie || mesh.isSkinnedMesh) characterMeshes.push(mesh);
+    else if(mesh.geometry===cube && mesh.position.y>.1 && [mesh.scale.x,mesh.scale.y,mesh.scale.z].sort((a,b)=>b-a)[1]>.41) {
+      mesh.add(new THREE.LineSegments(boxEdges,inkEdges));
+    }
+  });
+  for(const mesh of characterMeshes) {
+    const outline = mesh.clone(false);
+    outline.material=outlines;
+    outline.castShadow=outline.receiveShadow=false;
+    if(mesh.isSkinnedMesh) {
+      outline.bind(mesh.skeleton,mesh.bindMatrix);
+      mesh.parent.add(outline);
+    } else {
+      outline.position.set(0,0,0);
+      outline.rotation.set(0,0,0);
+      outline.scale.set(1+.011/mesh.scale.x,1+.011/mesh.scale.y,1+.011/mesh.scale.z);
+      mesh.add(outline);
+    }
+  }
+}
+
 const box = (p, c, x, y, z, w, h, d) => shape(p, cube, c, x, y, z, w, h, d);
 const oval = (p, c, x, y, z, w, h, d) => shape(p, ball, c, x, y, z, w, h, d);
 const drum = (p, c, x, y, z, w, h, d = w) => shape(p, cylinder, c, x, y, z, w, h, d);
@@ -91,21 +141,35 @@ function makeCookie(scene) {
   person.add(head);
   head.position.y=2.36;
   oval(head,dark,0,.008,-.115,.51,.61,.40);
-  oval(head,skin,0,-.01,.072,.416,.49,.372);
+  oval(head,skin,0,-.028,.072,.422,.48,.372);
   for(const side of [-1,1]) {
     oval(head,pink,side*.38,-.08,-.073,.145,.48,.17).rotation.z=side*.18;
-    oval(head,'#6e4465',side*.161,.017,.395,.095,.113,.039);
-    oval(head,'#fef2eb',side*.161,.012,.420,.082,.096,.028);
-    oval(head,'#4d74b5',side*.159,.012,.441,.051,.079,.018);
-    oval(head,'#2e436a',side*.156,.019,.452,.030,.059,.011);
-    oval(head,'#fff7e9',side*.162+.015,.047,.461,.018,.022,.008);
-    oval(head,'#d98596',side*.245,-.12,.366,.068,.025,.017);
+    const eye = new THREE.Group();
+    head.add(eye);
+    eye.position.set(side*.176,.006,.392);
+    eye.rotation.z=side*.10;
+    oval(eye,'#50334f',0,.007,0,.123,.139,.047);
+    oval(eye,'#fff6ee',0,-.005,.034,.105,.115,.028);
+    oval(eye,'#477cbe',-side*.012,-.013,.054,.072,.099,.026);
+    oval(eye,'#243b68',-side*.012,.002,.074,.046,.074,.010);
+    oval(eye,'#86c5e8',-side*.014,-.075,.078,.039,.015,.007);
+    oval(eye,'#fffef2',-.028,.063,.086,.027,.030,.009);
+    oval(eye,'#fffef2',.027,-.035,.087,.013,.015,.006);
+    line(eye,'#50334f',[point(-side*.114,.025,.037),point(0,.126,.031),point(side*.11,.070,.043),point(side*.15,.094,.027)],.019);
+    oval(head,'#df8ba4',side*.258,-.139,.367,.075,.029,.018);
+    for(let i=0;i<3;i++) {
+      const blush=box(head,'#bb658b',side*.26+(i-1)*.022,-.14,.385,.008,.031,.008);
+      blush.rotation.z=-.35;
+    }
   }
   for(let i=0;i<5;i++) {
     const fringe=oval(head,i%2 ? '#db82a8' : pink,-.28+i*.126,.282+(i%2)*.035,.315,.130,.247,.150);
     fringe.rotation.z=-.43+i*.14;
   }
   oval(head,pink,-.34,.46,-.21,.236,.24,.22);
+  line(head,'#f7afca',[point(-.28,.409,.407),point(-.12,.522,.390),point(.117,.510,.375)],.018);
+  const pin = shape(head,new THREE.OctahedronGeometry(.10),'#ffe0a3',-.38,.275,.445,.66,.85,.22);
+  pin.rotation.z=.22;
   oval(head,'#f3c7c3',-.43,.52,-.13,.14,.057,.06).rotation.z=.32;
   oval(head,'#a75573',0,-.188,.418,.057,.028,.013);
   return head;
@@ -216,18 +280,18 @@ function makeRoom(scene) {
 
 const materials=Object.fromEntries(Object.entries({
   glassWarm:'#f2d1a8',glassCool:'#b2c3d6',ovenWarm:'#ca7660',ovenCool:'#4a4357',signWarm:'#fbd08b',signCool:'#dfb2a7'
-}).map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:.92})]));
+}).map(([key,color])=>[key,new THREE.MeshToonMaterial({color,gradientMap:shadeRamp})]));
 
 export function createWorld(host) {
   const renderer=new THREE.WebGLRenderer({ antialias:true, alpha:false });
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.setClearColor('#edc4b2');
+  renderer.setClearColor('#f1c8c0');
   host.append(renderer.domElement);
   const scene=new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff5dc','#b785ab',2));
-  const sun=new THREE.DirectionalLight('#ffedc5',2.5);
+  scene.add(new THREE.HemisphereLight('#fff1ea','#ac799f',2.15));
+  const sun=new THREE.DirectionalLight('#fff0d6',2.0);
   sun.position.set(-5,10,4);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
@@ -244,6 +308,7 @@ export function createWorld(host) {
   const sparkShape=new THREE.OctahedronGeometry(.095);
   for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
   scene.add(sparkles);
+  celShade(scene,cookieHead.parent);
   const projected=new THREE.Vector3();
   let width=1,height=1;
   function resize() {

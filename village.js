@@ -248,6 +248,7 @@ export function makeVillage(group) {
     const z=-10.2+rand(i+79)*20.6,x=(rand(i+19)-.5)*3.2;
     const sparkle=box(group,i%3?'#acd6cb':'#cee5d6',x,-.01,z,.15+rand(i+29)*.48,.009,.038);
     sparkle.castShadow=false;
+    sparkle.userData.animated=true;
     glints.push({mesh:sparkle,z});
   }
   for(let side of [-1,1]) {

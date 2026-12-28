@@ -57,6 +57,36 @@ function celShade(scene, cookie) {
   }
 }
 
+function batchVillage(group) {
+  group.updateMatrixWorld(true);
+  const batches=new Map();
+  group.traverse(mesh=>{
+    if(!mesh.isMesh || !mesh.material.isMeshToonMaterial || mesh.userData.animated) return;
+    const key=mesh.material.id+':'+mesh.castShadow;
+    if(!batches.has(key)) batches.set(key,[]);
+    batches.get(key).push(mesh);
+  });
+  for(const meshes of batches.values()) {
+    if(meshes.length<2) continue;
+    const positions=[],normals=[];
+    for(const mesh of meshes) {
+      const geometry=mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      geometry.applyMatrix4(mesh.matrixWorld);
+      for(const value of geometry.attributes.position.array) positions.push(value);
+      for(const value of geometry.attributes.normal.array) normals.push(value);
+      geometry.dispose();
+      mesh.removeFromParent();
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    const joined=new THREE.Mesh(geometry,meshes[0].material);
+    joined.castShadow=meshes[0].castShadow;
+    joined.receiveShadow=true;
+    group.add(joined);
+  }
+}
+
 const box = (p, c, x, y, z, w, h, d) => shape(p, cube, c, x, y, z, w, h, d);
 const oval = (p, c, x, y, z, w, h, d) => shape(p, ball, c, x, y, z, w, h, d);
 const drum = (p, c, x, y, z, w, h, d = w) => shape(p, cylinder, c, x, y, z, w, h, d);
@@ -319,6 +349,7 @@ export function createWorld(host) {
   for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
   scene.add(sparkles);
   celShade(scene,cookieHead.parent);
+  batchVillage(village);
   const projected=new THREE.Vector3();
   const ray=new THREE.Raycaster();
   const floor=new THREE.Plane(point(0,1,0),0);

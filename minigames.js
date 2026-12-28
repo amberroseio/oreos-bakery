@@ -34,27 +34,35 @@ function animate(element,update) {
 }
 
 function drag(element,{start,move,drop,cancel}) {
-  let pointer=null;
+  let active=null;
   element.addEventListener('dragstart',event=>event.preventDefault());
   element.addEventListener('pointerdown',event=>{
-    if(pointer!==null || event.button!==0) return;
+    if(active || event.button!==0) return;
     event.preventDefault();
-    pointer=event.pointerId;
-    element.setPointerCapture(pointer);
+    const pointer=event.pointerId;
+    active=new AbortController();
+    const options={signal:active.signal,capture:true};
+    function end() {
+      active.abort();
+      active=null;
+    }
+    function stop() {
+      end();
+      cancel?.();
+    }
+    window.addEventListener('pointermove',next=>{
+      if(next.pointerId!==pointer) return;
+      if(!element.isConnected || (next.pointerType==='mouse' && next.buttons===0)) stop();
+      else move(next);
+    },options);
+    window.addEventListener('pointerup',next=>{
+      if(next.pointerId!==pointer) return;
+      end();
+      if(element.isConnected) drop?.(next);
+    },options);
+    window.addEventListener('pointercancel',next=>{ if(next.pointerId===pointer) stop(); },options);
+    window.addEventListener('blur',stop,options);
     start?.(event);
-  });
-  element.addEventListener('pointermove',event=>{
-    if(event.pointerId===pointer) move(event);
-  });
-  element.addEventListener('pointerup',event=>{
-    if(event.pointerId!==pointer) return;
-    pointer=null;
-    drop?.(event);
-  });
-  element.addEventListener('lostpointercapture',()=>{
-    if(pointer===null) return;
-    pointer=null;
-    cancel?.();
   });
 }
 
@@ -297,7 +305,7 @@ export function repairWindow(parent,complete) {
       },
       drop:event=>{
         reset();
-        if(!moved) return;
+        if(!moved && Math.hypot(event.clientX-startX,event.clientY-startY)<=5) return;
         const target=[...sockets.entries()].find(([,slot])=>{
           const box=slot.getBoundingClientRect();
           return !slot.disabled && event.clientX>=box.left && event.clientX<=box.right &&

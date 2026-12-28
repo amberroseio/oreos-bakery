@@ -1,0 +1,303 @@
+import * as THREE from './vendor/three.module.min.js';
+import { catSurface, headPivot, joints } from './cat-mesh.js?v=2';
+import { noise } from './noise.js';
+
+const sphere = new THREE.SphereGeometry(1, 28, 20);
+const materials = new Map();
+const vector = (x, y, z) => new THREE.Vector3(x, y, z);
+
+export function shape(group, geometry, color, x, y, z, sx, sy, sz) {
+  if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .91 }));
+  const mesh = new THREE.Mesh(geometry, materials.get(color));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(sx, sy, sz);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+function furTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#828282';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4100; i++) {
+    const x = noise(i, 2) * 256, y = noise(i, 5) * 256;
+    ctx.strokeStyle = i % 2 ? '#c6c6c65e' : '#45454563';
+    ctx.lineWidth = .46 + noise(i, 8) * .56;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 1.2, y + 2.2, x + .4, y + 3 + noise(i, 7) * 9);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+const bumpMap = furTexture();
+const coatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .81, bumpMap, bumpScale: .025 });
+const fineFuzz = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .40 });
+const eyeBlack = new THREE.MeshStandardMaterial({ color: '#292125', roughness: .28 });
+const darkPupil = new THREE.MeshStandardMaterial({ color: '#08090d', roughness: .135 });
+const brightGlint = new THREE.MeshBasicMaterial({ color: '#eeeeed' });
+
+function paint(geometry, coloring) {
+  const positions = geometry.attributes.position;
+  const colors = [];
+  const color = new THREE.Color();
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    coloring(color, x, y, z);
+    color.multiplyScalar(.84 + noise(x * 34 + y * 11, z * 36 - y * 14) * .24);
+    colors.push(color.r, color.g, color.b);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function shell(parent, geometry, coloring) {
+  const mesh = new THREE.Mesh(paint(geometry, coloring), coatMaterial);
+  parent.add(mesh);
+  return mesh;
+}
+
+function ball(parent, x, y, z, sx, sy, sz, coloring, deformation) {
+  const geometry = sphere.clone();
+  const poses = geometry.attributes.position;
+  for (let i = 0; i < poses.count; i++) {
+    let px = x + poses.getX(i) * sx;
+    let py = y + poses.getY(i) * sy;
+    let pz = z + poses.getZ(i) * sz;
+    if (deformation) [px, py, pz] = deformation(px, py, pz);
+    poses.setXYZ(i, px, py, pz);
+  }
+  return shell(parent, geometry, coloring);
+}
+
+function earGeometry(side) {
+  const outline = new THREE.Shape();
+  outline.moveTo(-.094, 0);
+  outline.quadraticCurveTo(-.090, .12, -.034, .22);
+  outline.quadraticCurveTo(.01, .31, .034, .307);
+  outline.quadraticCurveTo(.086, .275, .099, .172);
+  outline.quadraticCurveTo(.135, .065, .106, 0);
+  outline.closePath();
+  const mesh = new THREE.ExtrudeGeometry(outline, { depth: .016, bevelThickness: .035, bevelSize: .021, bevelSegments: 3, steps: 1, curveSegments: 12 });
+  if (side < 0) mesh.rotateY(Math.PI);
+  return mesh;
+}
+
+function glossy(group, x, y, z, sx, sy, sz, material) {
+  const mesh = new THREE.Mesh(sphere, material);
+  mesh.position.set(x, y, z);
+  mesh.scale.set(sx, sy, sz);
+  group.add(mesh);
+  return mesh;
+}
+
+function catEye(head, side, color, kitten) {
+  const eye = new THREE.Group();
+  eye.position.set(side * .144, .032, -.222);
+  eye.rotation.y = -side * .35;
+  eye.rotation.z = side * .14;
+  const size = kitten ? 1.12 : 1;
+  eye.scale.setScalar(size);
+  head.add(eye);
+  glossy(eye, 0, 0, .001, .069, .053, .035, eyeBlack);
+  const irisColor = new THREE.Color(color);
+  const iris = shell(eye, sphere.clone().scale(.051, .047, .025).translate(0, 0, -.021), (tint, x, y, z) => {
+    const angle = Math.atan2(y, x), radius = Math.hypot(x, y);
+    const filament = .86 + .25 * Math.sin(angle * 31 + radius * 145) + .12 * Math.cos(angle * 54);
+    tint.copy(irisColor).multiplyScalar(filament * (radius > .039 ? .73 : 1.16));
+  });
+  iris.material = iris.material.clone();
+  iris.material.bumpMap = null;
+  iris.material.roughness = .29;
+  glossy(eye, 0, -.001, -.044, kitten ? .025 : .013, .039, .0065, darkPupil);
+  glossy(eye, -.015, .018, -.046, .009, .006, .0034, brightGlint);
+  return eye;
+}
+
+function makeSantaHat(head, color) {
+  const hat = new THREE.Group();
+  hat.position.set(.015, .260, .056);
+  hat.rotation.z = -.23;
+  head.add(hat);
+  const cap = new THREE.LatheGeometry([
+    new THREE.Vector2(.246, .035), new THREE.Vector2(.258, .076), new THREE.Vector2(.24, .142),
+    new THREE.Vector2(.184, .233), new THREE.Vector2(.127, .328), new THREE.Vector2(.069, .412), new THREE.Vector2(.003, .479)
+  ], 36);
+  const vertices = cap.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const h = vertices.getY(i);
+    vertices.setXYZ(i, vertices.getX(i) + h ** 2 * 1.18, h - h ** 3 * .87, vertices.getZ(i) * .79 + h ** 2 * .5);
+  }
+  shell(hat, cap, (tint, x, y, z) => tint.set('#a5223e').multiplyScalar(.84 + .22 * Math.sin(z * 26 + x * 8)));
+  const cuff = new THREE.TorusGeometry(.217, .050, 14, 40).rotateX(Math.PI / 2).scale(1.11, 1, .86).translate(0, .054, 0);
+  shell(hat, cuff, tint => tint.copy(color));
+  ball(hat, .291, .366, .111, .080, .077, .079, tint => tint.copy(color));
+}
+
+function whiskers(head, color) {
+  const vertices = [], colors = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const x = side * (.052 + i % 3 * .017), y = -.099 - Math.floor(i / 3) * .022;
+      const root = vector(x, y, -.306 + Math.abs(x) * .13);
+      const tip = vector(side * (.27 + noise(i, 3) * .12), y + (i - 4) * .010, -.25 + noise(i, 1) * .085);
+      const middle = root.clone().lerp(tip, .55);
+      middle.y += .022;
+      const line = new THREE.QuadraticBezierCurve3(root, middle, tip).getPoints(6);
+      for (let j = 1; j < line.length; j++) {
+        vertices.push(...line[j - 1].toArray(), ...line[j].toArray());
+        for (const light of [1 - j * .075, 1 - j * .096]) colors.push(color.r * light, color.g * light, color.b * light);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  head.add(new THREE.LineSegments(geo, fineFuzz));
+}
+
+export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, santa = false, eyes = '#b9a66b', spotted = false }) {
+  const root = new THREE.Group(), body = new THREE.Group();
+  const main = new THREE.Color(coat), light = new THREE.Color(bib);
+  const markings = new THREE.Color(stripe || coat);
+  const kitten = size < .9 || spotted;
+  const ink = new THREE.Color('#2d2533');
+  const spots = [[.17, .69, .16, .084], [-.14, .73, .33, .070], [.11, .73, .42, .068], [-.17, .64, -.05, .057]];
+  root.add(body);
+  root.scale.setScalar(size * 1.12);
+  scene.add(root);
+
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.54, 29).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#192233', opacity: .23, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  shadow.scale.set(.59, 1, 1.48);
+  shadow.position.y = .023;
+  root.add(shadow);
+
+  const tailBase = new THREE.Group();
+  tailBase.position.set(0, .63, .64);
+  body.add(tailBase);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    vector(0, 0, 0), vector(0, .15, .19), vector(.028, .40, .36),
+    vector(.095, .66, .38), vector(.19, .77, .27), vector(.26, .72, .20)
+  ]);
+  const tail = new THREE.TubeGeometry(tailCurve, 29, .060, 12);
+  const tailPoints = tail.attributes.position;
+  for (let i = 0; i < tailPoints.count; i++) {
+    const t = Math.floor(i / 13) / 29;
+    const center = tailCurve.getPointAt(t);
+    const scale = 1.12 - t * .40 - Math.max(0, t - .89) * 3.6;
+    const p = vector(tailPoints.getX(i), tailPoints.getY(i), tailPoints.getZ(i)).lerp(center, 1 - scale);
+    tailPoints.setXYZ(i, p.x, p.y, p.z);
+  }
+  shell(tailBase, tail, (color, x, y, z) => color.copy(main).lerp(markings,
+    stripe ? THREE.MathUtils.smoothstep(Math.sin(y * 37 + z * 14), -.06, .79) * .95 : 0));
+
+  const mesh = new THREE.SkinnedMesh(paint(catSurface(), (color, x, y, z) => {
+    const cheek = Math.abs(x);
+    const face = THREE.MathUtils.smoothstep(-z, .47, .66);
+    const stripeWave = Math.sin(z * 32 + cheek * 15 - y * 11 + Math.sin(y * 14 + z * 4) * .88);
+    color.copy(main).lerp(markings, stripe ? THREE.MathUtils.smoothstep(stripeWave, -.02, .79) * .89 : 0);
+    if (tuxedo) {
+      const feet = 1 - THREE.MathUtils.smoothstep(y + noise(x * 98, z * 73) * .032, .087, .168);
+      const chest = THREE.MathUtils.smoothstep(-z - cheek * .69 - Math.max(0, y - .76) * .49, .393, .48);
+      const bibEdge = chest * THREE.MathUtils.smoothstep(y, .37, .49) * (1 - THREE.MathUtils.smoothstep(-z, .64, .724));
+      const muzzle = face * (1 - THREE.MathUtils.smoothstep(y + cheek * .24, .787, .851));
+      const blaze = face * (1 - THREE.MathUtils.smoothstep(cheek + Math.max(0, y - .86) * .37, .028, .057));
+      color.lerp(light, Math.max(feet, bibEdge, muzzle, blaze));
+    } else {
+      const belly = (1 - THREE.MathUtils.smoothstep(y, .40, .56)) * (1 - THREE.MathUtils.smoothstep(cheek, .135, .21));
+      const chin = face * (1 - THREE.MathUtils.smoothstep(y + cheek * .27, .766, .808));
+      color.lerp(light, Math.max(belly * .60, chin * .91));
+    }
+    if (spotted) {
+      for (const [px, py, pz, radius] of spots) {
+        const distance = Math.hypot(x - px, y - py, (z - pz) * .86);
+        color.lerp(ink, 1 - THREE.MathUtils.smoothstep(distance, radius * .78, radius));
+      }
+    }
+  }), coatMaterial);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  body.add(mesh);
+  const spine = new THREE.Bone();
+  const head = new THREE.Bone();
+  head.position.set(...headPivot);
+  spine.add(head);
+  mesh.add(spine);
+  const skeleton = [spine, head];
+  const legs = joints.map(j => {
+    const hip = new THREE.Bone(), knee = new THREE.Bone(), paw = new THREE.Bone();
+    hip.position.set(j.x, j.y, j.z);
+    knee.position.set(0, j.kneeY, j.kneeZ);
+    paw.position.set(0, j.pawY, j.pawZ);
+    spine.add(hip);
+    hip.add(knee);
+    knee.add(paw);
+    skeleton.push(hip, knee, paw);
+    return { hip, knee, paw, hind: j.hind, x: j.x };
+  });
+  mesh.bind(new THREE.Skeleton(skeleton));
+  if (kitten) head.scale.setScalar(1.10);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(side * .155, .145, .025);
+    ear.rotation.z = -side * .28;
+    ear.rotation.x = -.27;
+    ear.rotation.y = side * .15;
+    head.add(ear);
+    const tip = (color, y) => {
+      if (spotted && side === -1) color.lerp(ink, THREE.MathUtils.smoothstep(y, .205, .247));
+    };
+    shell(ear, earGeometry(side), (color, x, y) => {
+      color.copy(main).lerp(markings, stripe ? .33 : 0);
+      tip(color, y);
+    });
+    const inner = earGeometry(side).scale(.60, .77, .30).translate(0, .036, -.038);
+    shell(ear, inner, (color, x, y, z) => {
+      color.set(tuxedo ? '#7f6166' : '#a17b70');
+      color.lerp(light, Math.max(0, (.14 - y) * 1.6));
+      tip(color, y);
+    });
+    catEye(head, side, eyes, kitten);
+  }
+  const nose = ball(head, 0, -.064, -.325, .050, .028, .023,
+    color => color.set(tuxedo ? '#b77d7b' : '#795654'), (x, y, z) => [x * (1 + (y + .07) * 8), y, z]);
+  nose.material = nose.material.clone();
+  nose.material.roughness = .44;
+  whiskers(head, new THREE.Color(tuxedo ? '#dedde0' : '#ded0bc'));
+  if (santa) makeSantaHat(head, light);
+
+  return {
+    root,
+    pose(actor, time, moving, reduced) {
+      root.position.set(actor.x, actor.y, actor.z);
+      root.rotation.y = actor.facing;
+      const beat = (actor.steps || 0) * 7.4;
+      const running = actor.running;
+      for (const { hip, knee, paw, hind, x } of legs) {
+        const offset = hind ? (x > 0 ? .37 : .86) : (x < 0 ? .14 : .62);
+        const swing = Math.sin(beat + offset * Math.PI * 2);
+        hip.rotation.x = moving ? swing * (running ? .72 : .48) : 0;
+        knee.rotation.x = (hind ? -.16 : .035) + (moving ? Math.max(0, swing) * .57 : 0);
+        paw.rotation.x = moving ? -hip.rotation.x * .57 - knee.rotation.x * .62 : 0;
+      }
+      body.position.y = moving && !reduced ? Math.abs(Math.sin(beat)) * (running ? .070 : .039) : Math.sin(time * 2.1) * .007;
+      tailBase.rotation.y = .29 + Math.sin(time * 1.2) * .13;
+      tailBase.rotation.z = Math.sin(time * (moving ? 3.9 : 1.4) - .50) * (reduced ? .09 : .23);
+      tailBase.rotation.x = moving ? .23 : .02 + Math.sin(time * 1.6) * .10;
+      head.rotation.x = actor.sniff ? .35 : Math.sin(time * 1.68) * .032;
+      head.rotation.y = moving ? Math.sin(beat * .48) * .027 : Math.sin(time * 1.04) * .18;
+    }
+  };
+}

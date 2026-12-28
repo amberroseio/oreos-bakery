@@ -1,0 +1,285 @@
+import * as THREE from './vendor/three.module.min.js';
+import { makeCat, shape } from './cats.js';
+
+const cube = new THREE.BoxGeometry(1, 1, 1);
+const ball = new THREE.SphereGeometry(1, 24, 16);
+const cylinder = new THREE.CylinderGeometry(1, 1, 1, 32);
+const bowlShape = new THREE.CylinderGeometry(1, .58, 1, 32, 1, true);
+const wood = '#a35f50', darkWood = '#814951', cream = '#fff0d5';
+const box = (p, c, x, y, z, w, h, d) => shape(p, cube, c, x, y, z, w, h, d);
+const oval = (p, c, x, y, z, w, h, d) => shape(p, ball, c, x, y, z, w, h, d);
+const drum = (p, c, x, y, z, w, h, d = w) => shape(p, cylinder, c, x, y, z, w, h, d);
+const point = (x, y, z) => new THREE.Vector3(x, y, z);
+
+export const stations = [
+  { id:'cookie', name:'Cookie', x:-3.5, z:.0, mx:-3.7, my:3.35, mz:-.9 },
+  { id:'bake', name:'Baking table', x:0, z:1.1, mx:0, my:2.08, mz:-.53 },
+  { id:'sell', name:'Sales counter', x:2.4, z:2.15, mx:4.25, my:2.02, mz:2.14 },
+  { id:'window', name:'Window', x:-4.2, z:-2.75, mx:-3.9, my:3.45, mz:-4.55 },
+  { id:'oven', name:'Oven', x:3.55, z:-2.13, mx:3.65, my:3, mz:-3.75 },
+  { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 }
+];
+
+const furniture = [
+  { x:0, z:-.65, w:1.60, d:.92 },
+  { x:4.28, z:2.2, w:1.02, d:1.02 },
+  { x:3.6, z:-3.9, w:1.20, d:.76 },
+  { x:-3.7, z:-.9, w:.41, d:.38 },
+  { x:-4.95, z:3.28, w:.35, d:.55 },
+  { x:-5.85, z:-3.5, w:.39, d:.39 }
+];
+
+export function walkable(x, z) {
+  return Math.abs(x) <= 6.38 && z >= -4.65 && z <= 4.28 &&
+    furniture.every(item => Math.abs(x - item.x) > item.w + .26 || Math.abs(z - item.z) > item.d + .26);
+}
+
+function table(scene, x, z, w, d, height, top, base) {
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    box(scene, base, x+dx*(w/2-.16), height/2, z+dz*(d/2-.15), .17, height, .17);
+  }
+  box(scene, base, x, height-.18, z, w-.06, .2, d-.07);
+  box(scene, top, x, height, z, w, .14, d);
+}
+
+function cake(scene, x, y, z, color = '#ef929f') {
+  drum(scene, '#fef0df', x, y+.045, z, .39, .09);
+  for (let i=0;i<3;i++) {
+    drum(scene, i===1 ? '#e4a477' : color, x, y+.13+i*.11, z, .29, .11);
+  }
+  for (let i=0;i<6;i++) {
+    const a = i*Math.PI/3;
+    oval(scene,'#b94668', x+Math.cos(a)*.19, y+.43, z+Math.sin(a)*.19, .055,.065,.055);
+  }
+}
+
+function plant(scene,x,y,z) {
+  drum(scene,'#d48b75',x,y+.23,z,.32,.46);
+  drum(scene,'#a75951',x,y+.45,z,.35,.09);
+  drum(scene,'#503b36',x,y+.50,z,.29,.04);
+  for(let i=0;i<8;i++) {
+    const a=i*2.399;
+    const leaf=oval(scene,i%2?'#669b7d':'#9caf75',x+Math.sin(a)*.25,y+.75+(i%4)*.10,z+Math.cos(a)*.25,.12,.34,.08);
+    leaf.rotation.set(Math.cos(a)*.71,a,-Math.sin(a)*.68);
+  }
+}
+
+function line(scene, color, points, radius=.025) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  return shape(scene,new THREE.TubeGeometry(curve, 18, radius, 8),color,0,0,0,1,1,1);
+}
+
+function makeCookie(scene) {
+  const person=new THREE.Group();
+  person.position.set(-3.7,0,-.9);
+  person.rotation.y=.18;
+  scene.add(person);
+  const blue='#788cd1', piping='#f1d9bb', pink='#cb6f99', dark='#844362', skin='#f3bcac';
+  for (const side of [-1,1]) {
+    oval(person,blue,side*.19,.55,0,.16,.58,.18);
+    oval(person,'#8d628e',side*.19,.12,.11,.17,.12,.24);
+    const sleeve=oval(person,blue,side*.43,1.37,.01,.135,.41,.15);
+    sleeve.rotation.z=side*.30;
+    oval(person,skin,side*.52,1.05,.065,.105,.12,.10);
+    oval(person,piping,side*.49,1.16,.03,.126,.045,.132);
+  }
+  oval(person,blue,0,1.37,.0,.405,.49,.26);
+  box(person,piping,0,1.40,.257,.032,.55,.026);
+  for(let i=0;i<3;i++) oval(person,cream,.064,1.27+i*.14,.26,.025,.024,.023);
+  drum(person,skin,0,1.90,0,.14,.25);
+  const head = new THREE.Group();
+  person.add(head);
+  head.position.y=2.36;
+  oval(head,dark,0,.008,-.115,.51,.61,.40);
+  oval(head,skin,0,-.01,.072,.416,.49,.372);
+  for(const side of [-1,1]) {
+    oval(head,pink,side*.38,-.08,-.073,.145,.48,.17).rotation.z=side*.18;
+    oval(head,'#6e4465',side*.161,.017,.395,.095,.113,.039);
+    oval(head,'#fef2eb',side*.161,.012,.420,.082,.096,.028);
+    oval(head,'#4d74b5',side*.159,.012,.441,.051,.079,.018);
+    oval(head,'#2e436a',side*.156,.019,.452,.030,.059,.011);
+    oval(head,'#fff7e9',side*.162+.015,.047,.461,.018,.022,.008);
+    oval(head,'#d98596',side*.245,-.12,.366,.068,.025,.017);
+  }
+  for(let i=0;i<5;i++) {
+    const fringe=oval(head,i%2 ? '#db82a8' : pink,-.28+i*.126,.282+(i%2)*.035,.315,.130,.247,.150);
+    fringe.rotation.z=-.43+i*.14;
+  }
+  oval(head,pink,-.34,.46,-.21,.236,.24,.22);
+  oval(head,'#f3c7c3',-.43,.52,-.13,.14,.057,.06).rotation.z=.32;
+  oval(head,'#a75573',0,-.188,.418,.057,.028,.013);
+  return head;
+}
+
+function makeRoom(scene) {
+  const floor = ['#e9b38d','#dfa37f','#efbb94','#e4a883','#eab68e'];
+  box(scene,'#9a5860',0,-.34,-.25,14.15,.46,10.65);
+  for (let z=0;z<15;z++) for(let x=0;x<8;x++) {
+    box(scene,floor[(x*3+z*7)%floor.length],(x-3.5)*1.746,-.095,(z-7)*.682-.25,1.737,.18,.675);
+  }
+  box(scene,'#f6d8bb',0,2.09,-5.27,14.13,4.2,.24);
+  box(scene,'#eabfc1',-7,1.87,-3.17,.22,3.74,4.25);
+  box(scene,'#d4999f',0,.55,-5.12,14,.99,.13);
+  box(scene,'#af6b77',0,1.05,-5.02,14,.11,.18);
+  box(scene,'#b77279',0,.14,-5.0,14,.2,.16);
+  box(scene,'#fff1d7',0,4.09,-5.08,14,.19,.15);
+  for (let x=-6.7;x<7;x+=.53) box(scene,'#e6adb2',x,.58,-5.035,.032,.82,.047);
+
+  const windowGroup = new THREE.Group();
+  windowGroup.position.set(-3.94,2.53,-5.03);
+  scene.add(windowGroup);
+  box(windowGroup,darkWood,0,0,0,3.15,2.29,.18);
+  const glass=[];
+  for (const side of [-1,1]) for (const row of [-1,1]) {
+    glass.push(box(windowGroup,'#b2c3d6',side*.74,row*.51,.115,1.39,.92,.08));
+  }
+  box(windowGroup,wood,0,0,.20,.11,2.1,.10);
+  box(windowGroup,wood,0,0,.2,3,.10,.10);
+  box(windowGroup,cream,0,-1.12,.23,3.35,.15,.53);
+  const crack = new THREE.Group();
+  windowGroup.add(crack);
+  for(const [dx,dy] of [[-.62,.42],[.54,.34],[.33,-.37],[-.67,-.48]]) {
+    line(crack,'#6e7392',[point(.65,.44,.17),point(.65+dx*.45,.44+dy*.8,.17),point(.65+dx,.44+dy,.17)],.019);
+  }
+  for(const x of [-5.63,-2.26]) {
+    for(let i=0;i<5;i++) box(scene,i%2?'#e68e9c':'#f4aeb2',x+(i-2)*.125,2.58,-4.76+i%2*.075,.145,2.37,.14);
+    box(scene,cream,x,2.18,-4.658,.68,.10,.16);
+  }
+
+  for(const y of [2.25,3.20]) {
+    box(scene,wood,-.02,y,-4.87,2.25,.125,.62);
+    for(let i=0;i<4;i++) {
+      const x=-.8+i*.51;
+      drum(scene,['#edd6ab','#e9a4a7','#a7c6b7','#c5abc3'][i],x,y+.22,-4.78,.128,.36);
+      drum(scene,cream,x,y+.43,-4.78,.148,.074);
+    }
+  }
+  plant(scene,-5.86,0,-3.5);
+
+  box(scene,'#ba747f',0,.017,1.45,5.72,.024,2.75);
+  box(scene,'#e1a5a7',0,.032,1.45,5.51,.014,2.53);
+  for(let i=-7;i<=7;i++) {
+    const stitch=box(scene,'#f3c6bd',i*.35,.043,2.51,.18,.013,.075);
+    stitch.rotation.y=.35;
+  }
+  table(scene,0,-.65,3.2,1.84,1.25,cream,'#a85f6d');
+  const bowl = shape(scene,bowlShape,'#8bb8ad',-.52,1.54,-.63,.43,.45,.43);
+  bowl.material = bowl.material.clone();
+  bowl.material.side=THREE.DoubleSide;
+  drum(scene,'#f6daa8',-.52,1.47,-.63,.35,.04);
+  box(scene,'#c38d68',-.13,1.72,-.69,.07,.73,.08).rotation.z=-.62;
+  cake(scene,.96,1.33,-.69);
+  for(let i=0;i<3;i++) oval(scene,'#eab886',.21+i*.13,1.37,-.04,.067,.072,.066);
+
+  const oven = new THREE.Group();
+  oven.position.set(3.62,0,-3.91);
+  scene.add(oven);
+  box(oven,'#93a99e',0,1.12,0,2.4,2.24,1.5);
+  box(oven,'#f4ddc4',0,2.29,0,2.52,.15,1.59);
+  box(oven,'#67847e',0,1.10,.756,1.96,1.1,.12);
+  const ovenGlass=box(oven,'#4a4357',0,1.09,.827,1.42,.62,.054);
+  box(oven,'#eecfa5',0,1.57,.89,1.22,.1,.16);
+  for(let i=0;i<3;i++) {
+    drum(oven,'#f2ceaa',-.55+i*.55,1.95,.81,.105,.12).rotation.x=Math.PI/2;
+  }
+  box(oven,'#d79a9b',0,2.70,-.32,.42,.74,.47);
+  box(oven,'#edb0ad',0,3.07,-.32,1.55,.24,.89);
+
+  table(scene,4.28,2.2,2.05,2.03,1.08,cream,wood);
+  box(scene,'#bb7884',4.28,.60,2.98,1.94,.91,.23);
+  box(scene,'#df9faa',4.28,.61,3.106,1.65,.61,.045);
+  cake(scene,4.59,1.17,2.33,'#f3c9ac');
+  for(let i=0;i<3;i++) {
+    drum(scene,'#f7e0c8',3.68,1.161,1.71+i*.43,.19,.06);
+    oval(scene,'#ab675e',3.68,1.23,1.71+i*.43,.13,.052,.136);
+  }
+  box(scene,'#af7473',-4.95,.67,3.28,.13,1.35,.17);
+  box(scene,'#b47875',-4.95,.14,3.28,.70,.13,1.10);
+  const sign = new THREE.Group();
+  sign.position.set(-4.95,1.10,3.28);
+  sign.rotation.z=-.24;
+  scene.add(sign);
+  box(sign,'#854d5c',0,0,0,1.16,.64,.20);
+  const signFace=box(sign,'#dfb2a7',0,0,.115,1.02,.51,.07);
+  drum(sign,'#b57a68',-.24,.01,.166,.085,.055).rotation.x=Math.PI/2;
+  box(sign,'#9a6a65',.12,-.05,.168,.42,.048,.025);
+  box(sign,'#9a6a65',.17,.09,.168,.53,.048,.025);
+
+  return repaired => {
+    crack.visible=!repaired.includes('window');
+    for(const pane of glass) pane.material = materials[repaired.includes('window') ? 'glassWarm' : 'glassCool'];
+    ovenGlass.material=materials[repaired.includes('oven') ? 'ovenWarm' : 'ovenCool'];
+    sign.rotation.z=repaired.includes('sign') ? 0 : -.24;
+    signFace.material=materials[repaired.includes('sign') ? 'signWarm' : 'signCool'];
+  };
+}
+
+const materials=Object.fromEntries(Object.entries({
+  glassWarm:'#f2d1a8',glassCool:'#b2c3d6',ovenWarm:'#ca7660',ovenCool:'#4a4357',signWarm:'#fbd08b',signCool:'#dfb2a7'
+}).map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:.92})]));
+
+export function createWorld(host) {
+  const renderer=new THREE.WebGLRenderer({ antialias:true, alpha:false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.setClearColor('#edc4b2');
+  host.append(renderer.domElement);
+  const scene=new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#fff5dc','#b785ab',2));
+  const sun=new THREE.DirectionalLight('#ffedc5',2.5);
+  sun.position.set(-5,10,4);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:1,far:28});
+  sun.shadow.normalBias=.028;
+  scene.add(sun);
+  const camera=new THREE.OrthographicCamera(-8,8,6,-6,.1,100);
+  camera.position.set(5,13,21);
+  camera.lookAt(0, .63, -.27);
+  const repair=makeRoom(scene);
+  const cookieHead=makeCookie(scene);
+  const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#a69652',size:1.18,spotted:true });
+  const sparkles=new THREE.Group();
+  const sparkShape=new THREE.OctahedronGeometry(.095);
+  for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
+  scene.add(sparkles);
+  const projected=new THREE.Vector3();
+  let width=1,height=1;
+  function resize() {
+    width=host.clientWidth || 1;
+    height=host.clientHeight || 1;
+    const aspect=width/height;
+    const halfHeight=Math.max(5.65,8.09/aspect);
+    camera.left=-halfHeight*aspect;
+    camera.right=halfHeight*aspect;
+    camera.top=halfHeight;
+    camera.bottom=-halfHeight;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    renderer.setSize(width,height);
+  }
+  const observer=new ResizeObserver(resize);
+  observer.observe(host);
+  resize();
+  return {
+    ready:repair,
+    right:point(1,0,0).transformDirection(camera.matrixWorld),
+    project(x,y,z) {
+      projected.set(x,y,z).project(camera);
+      return [((projected.x+1)/2)*width, ((1-projected.y)/2)*height];
+    },
+    render(actor,time,reduced,magic) {
+      cat.pose(actor,time,actor.moving,reduced);
+      cookieHead.rotation.z=reduced ? 0 : .047*Math.sin(time*1.4);
+      sparkles.visible=magic;
+      sparkles.position.set(actor.x,1.25,actor.z);
+      for(const [i,spark] of sparkles.children.entries()) {
+        const angle=i*2.399+(reduced ? 0 : time*2);
+        spark.position.set(Math.cos(angle)*.78,.30+Math.sin(angle*2+i)*.30,Math.sin(angle)*.78);
+        spark.rotation.y=angle;
+      }
+      renderer.render(scene,camera);
+    }
+  };
+}

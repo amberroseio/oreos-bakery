@@ -1,5 +1,5 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=touch';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=touch';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=world';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=world';
 import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
@@ -20,7 +20,7 @@ const panel = $('panel');
 const body = $('panel-body');
 const keys = new Set();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const actor = {x:0, y:0, z:3.33, facing:2.65, steps:0, moving:false};
+const actor = {x:0, y:0, z:3.33, facing:.58, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
 const soundButton=$('sound');
@@ -131,9 +131,10 @@ function setArea(next) {
   walkable=outside?villageWalkable:bakeryWalkable;
   route=[];
   destination=null;
-  Object.assign(actor,outside?{x:-7.30,y:0,z:4.55,facing:2.65}:{x:5.48,y:0,z:4.86,facing:.42});
+  Object.assign(actor,outside?{x:-6.57,y:0,z:4.03,facing:-1.39}:{x:5.48,y:0,z:4.86,facing:.78});
   $('area-name').textContent=outside?'Sakura village':'The bakery';
-  $('map').hidden=!outside;
+  $('map').setAttribute('aria-label',outside?'Village map':'Places');
+  $('map').querySelector('.tool-label').textContent=outside?'Village map':'Places';
   $('stations').setAttribute('aria-label',outside?'Village landmarks':'Bakery stations');
   for(const [id,button] of buttons) button.hidden=!stations.some(station=>station.id===id);
   world.setArea(next,actor);
@@ -146,11 +147,11 @@ $('journal').addEventListener('click',()=>{
 });
 
 $('map').addEventListener('click',()=>{
-  show('SAKURA VILLAGE','Where to?');
-  copy('Choose a landmark and Oreo will follow the path there.');
+  show(area==='village'?'SAKURA VILLAGE':'OREO’S BAKERY','Where to?');
+  copy('Choose a place and Oreo will walk there.');
   const options=node('div','','choices');
   body.append(options);
-  for(const station of villageStations) choice(station.name,()=>{
+  for(const station of stations) choice(station.name,()=>{
     panel.close();
     select(station);
   },options);
@@ -253,7 +254,7 @@ function showControls() {
   show('CONTROLS','How to play');
   copy('Drag the left stick or use WASD to move. Tap Hop or press Space to hop. When you reach a station, tap the action button or press E.');
   copy('Talk to Cookie, then use the baking table. Catch the ingredients, whisk the batter, then pull your tray out at the recipe heat. Sell batches for coins. Complete the three repair puzzles to save the bakery.');
-  copy('Use Village lane to head outside. Click the ground to walk, or choose a landmark from the village map. Your bakery progress saves in this browser.');
+  copy('Drag the scene to look around. Tap a place on screen or use the Places menu to walk there. Take Village lane to head outside. Your bakery progress saves in this browser.');
   choice('Back to the bakery',backToBakery,body,'primary');
 }
 
@@ -573,6 +574,7 @@ const getNear=()=>stations.reduce((nearest,station)=>{
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',event=>{
   if(!playing || panel.open || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(event.code==='KeyQ' || event.code==='KeyR') world.look(event.code==='KeyQ'?15:-15,0);
   if(movement.has(event.code)) {
     event.preventDefault();
     keys.add(event.code);
@@ -647,11 +649,17 @@ function frame(now) {
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
     const near=destination ? null : getNear();
     updatePrompt(panel.open ? null : near);
+    const bearing=$('goal-bearing');
+    bearing.hidden=!goalStation;
+    if(goalStation) bearing.style.transform='rotate('+world.bearing(actor,goalStation)+'rad)';
+    const scene=$('scene');
+    const hud=$('hud-goal').getBoundingClientRect();
     for(const station of stations) {
       const button=buttons.get(station.id);
       const [x,y]=world.project(station.mx,station.my,station.mz);
-      const scene=$('scene');
-      const visible=x>button.offsetWidth/2+2 && x<scene.clientWidth-button.offsetWidth/2-2 && y>61 && y<scene.clientHeight-23;
+      const half=button.offsetWidth/2;
+      const clearOfGoal=x+half<hud.left || x-half>hud.right || y+17<hud.top || y-17>hud.bottom;
+      const visible=clearOfGoal && x>half+2 && x<scene.clientWidth-half-2 && y>61 && y<scene.clientHeight-23;
       button.style.visibility=visible?'visible':'hidden';
       button.style.left=x+'px';
       button.style.top=y+'px';
@@ -671,8 +679,30 @@ try {
     buttons.set(station.id,button);
     $('stations').append(button);
   }
-  $('scene').addEventListener('click',event=>{
-    if(!playing || panel.open) return;
+  const scene=$('scene');
+  let lookDrag=null,ignoreClickUntil=0;
+  scene.addEventListener('pointerdown',event=>{
+    if(!playing || panel.open || event.button!==0 || lookDrag) return;
+    ignoreClickUntil=0;
+    lookDrag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+    scene.setPointerCapture(event.pointerId);
+  });
+  window.addEventListener('pointermove',event=>{
+    if(event.pointerId!==lookDrag?.id) return;
+    const dx=event.clientX-lookDrag.x,dy=event.clientY-lookDrag.y;
+    if(!lookDrag.moved && Math.hypot(dx,dy)<6) return;
+    lookDrag.moved=true;
+    lookDrag.x=event.clientX;
+    lookDrag.y=event.clientY;
+    world.look(dx,dy);
+  });
+  for(const type of ['pointerup','pointercancel']) window.addEventListener(type,event=>{
+    if(event.pointerId!==lookDrag?.id) return;
+    if(lookDrag.moved) ignoreClickUntil=performance.now()+400;
+    lookDrag=null;
+  });
+  scene.addEventListener('click',event=>{
+    if(!playing || panel.open || performance.now()<ignoreClickUntil) return;
     const point=world.groundAt(event.clientX,event.clientY);
     if(!point || !walkable(point.x,point.z)) return;
     destination=null;
@@ -685,7 +715,7 @@ try {
     prepareEffects();
     playing=true;
     document.body.classList.add('playing');
-    for(const control of [$('journal'),quickSound,$('pause'),hopButton]) control.hidden=false;
+    for(const control of [$('journal'),$('map'),quickSound,$('pause'),hopButton]) control.hidden=false;
     stick.hidden=false;
     $('intro').hidden=true;
     $('stations').hidden=false;

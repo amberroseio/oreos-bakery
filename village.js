@@ -234,6 +234,27 @@ function onsen(parent) {
   return vapor;
 }
 
+export const villageObstacles=[
+  ...buildingSites.map(site=>({...site,h:4.4})),
+  ...trees.map(([x,z])=>({x,z,w:.38,d:.38,h:3.3}))
+];
+
+export function makeGardenBackdrop(group) {
+  const treesAround=[[-8.8,-3.9,1.16],[-8.6,3.8,1.0],[-6.5,-8.7,1.2],[-1.9,-10.1,1.05],
+    [4.2,-9.3,1.12],[7.85,-6.25,1.2],[9.7,-.5,1.05],[9.13,5.35,.95],[-3.9,8.7,1.10]];
+  for(const [index,[x,z,size]] of treesAround.entries()) cherry(group,x,z,size,index+4);
+  shop(group,12.3,-7.65,'#879b89',false);
+  shop(group,-11.8,-8.8,'#b9879d',false);
+  groundShape(group,'#dfc99f',[[5.15,5.1],[6.9,4.9],[14,8.1],[18.3,13.6],[15,14.1],[11.6,10.4]],-.27);
+  for(let i=0;i<35;i++) {
+    const x=(rand(i+141)-.5)*36,z=(rand(i+339)-.5)*34;
+    if(Math.abs(x)<8.5 && Math.abs(z)<7.4) continue;
+    const grass=rock(group,i%2?'#8faa82':'#acc092',x,-.19,z,.42+rand(i+155)*.53,.17,.31+rand(i+9)*.54);
+    grass.castShadow=false;
+    if(i%3===0) oval(group,'#e9a9b7',x,.00,z,.15,.10,.12).castShadow=false;
+  }
+}
+
 export function makeVillage(group) {
   const island=Array.from({length:56},(_,i)=>{
     const a=i*Math.PI/28,r=1+.045*Math.sin(a*5)+.035*Math.cos(a*7);

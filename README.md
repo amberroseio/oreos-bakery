@@ -6,7 +6,7 @@ A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* des
 
 - On phones and tablets, drag the left thumbstick to move and tap Hop on the right. A separate action appears when you reach a station. Use the top buttons for the Notebook, sound and pause.
 - On a keyboard, move with WASD or the arrows, hop with Space, and press E to use a nearby station.
-- Click or tap the ground to walk there. Click or tap a station to walk there and interact.
+- The camera follows close behind Oreo. Drag the scene to look around. Tap the ground to walk there, or open Places to go straight to a station.
 - Follow the lantern path at the curved bakery entrance to Village lane and Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
 - Move the bowl to catch ingredients. Whisk in smooth circles, turn the oven dial to the recipe heat, then drag the tray out. The arrow keys work on the bowl and oven dial, and you can tap Whisk at a steady pace.
 - Sell batches at the counter. Restore the bakery by fitting stained-glass panes, reconnecting heat pipes, and balancing the hanging sign.

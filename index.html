@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf1e5">
   <title>Oreo’s Bakery</title>
-  <link rel="stylesheet" href="./style.css?v=touch">
+  <link rel="stylesheet" href="./style.css?v=world">
 </head>
 <body>
   <div class="shell">
@@ -13,7 +13,7 @@
       <a class="brand" href="./"><span class="logo" aria-hidden="true">♨</span> Oreo’s Bakery</a>
       <div class="top-actions">
         <div class="wallet" aria-label="Coins"><span aria-hidden="true">◉</span> <output id="coins">0</output><span class="wallet-word"> coins</span></div>
-        <button id="map" class="quiet tool-button" type="button" aria-label="Village map" hidden><span class="tool-icon" aria-hidden="true">◇</span><span class="tool-label">Village map</span></button>
+        <button id="map" class="quiet tool-button" type="button" aria-label="Places" hidden><span class="tool-icon" aria-hidden="true">◇</span><span class="tool-label">Places</span></button>
         <button id="journal" class="quiet tool-button" type="button" aria-label="Notebook" aria-expanded="false" aria-controls="notebook" hidden><span class="tool-icon" aria-hidden="true">▤</span><span class="tool-label">Notebook</span></button>
         <button id="quick-sound" class="quiet tool-button touch-tool" type="button" aria-label="Sound effects" aria-pressed="true" hidden><span id="sound-icon" aria-hidden="true">🔊</span></button>
         <button id="pause" class="quiet tool-button touch-tool" type="button" aria-label="Pause game" hidden><span aria-hidden="true">Ⅱ</span></button>
@@ -27,7 +27,7 @@
         <div id="room-label" hidden><span aria-hidden="true">✿</span> <span id="area-name">The bakery</span></div>
         <button type="button" id="hud-goal" class="hud-goal" hidden>
           <span class="hud-goal-top"><span>Up next</span><span id="hud-repairs"></span></span>
-          <strong id="hud-goal-label"></strong>
+          <span class="hud-goal-row"><strong id="hud-goal-label"></strong><span id="goal-bearing" aria-hidden="true" hidden>↑</span></span>
           <progress id="hud-repair-progress" max="3" value="0" aria-label="Bakery repairs complete"></progress>
         </button>
         <button type="button" id="interact" class="interact-prompt" aria-keyshortcuts="E" hidden>
@@ -55,13 +55,13 @@
     </main>
     <div id="move-stick" class="move-stick" aria-hidden="true" hidden><span>✥</span></div>
     <button type="button" id="hop" class="hop-control" aria-keyshortcuts="Space" hidden><span aria-hidden="true">↑</span>Hop</button>
-    <footer><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move</span><span><kbd>E</kbd> to interact</span><span>Tap a station to walk there</span></footer>
+    <footer><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move</span><span><kbd>E</kbd> to interact</span><span>Drag to look · Tap a station to walk there</span></footer>
   </div>
   <dialog id="panel" aria-labelledby="panel-title">
     <div class="panel-top"><span id="panel-label" class="small"></span><button id="close" class="close" aria-label="Close">×</button></div>
     <h2 id="panel-title"></h2>
     <div id="panel-body"></div>
   </dialog>
-  <script type="module" src="./game.js?v=touch"></script>
+  <script type="module" src="./game.js?v=world"></script>
 </body>
 </html>

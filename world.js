@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { makeCat, shape } from './cats.js?v=hop';
-import { makeVillage } from './village.js?v=touch';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=world';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 24, 16);
@@ -419,9 +419,18 @@ export function createWorld(host) {
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.setClearColor('#e7ddca');
+  renderer.setClearColor('#f2d9c2');
   host.append(renderer.domElement);
   const scene=new THREE.Scene();
+  scene.fog=new THREE.Fog('#f2d9c2',18,49);
+  const meadow=box(scene,'#b6c293',0,-.50,0,115,.3,115);
+  meadow.castShadow=false;
+  for(let i=0;i<13;i++) {
+    const direction=i*Math.PI*2/13;
+    const height=3.6+(i%4)*1.15;
+    const hill=oval(scene,i%2?'#9cad94':'#aab8a0',Math.cos(direction)*27,-.85,Math.sin(direction)*27,7.8,height,6.6);
+    hill.castShadow=false;
+  }
   scene.add(new THREE.HemisphereLight('#fff1ea','#ac799f',2.15));
   const sun=new THREE.DirectionalLight('#fff0d6',2.0);
   sun.position.set(-5,10,4);
@@ -430,13 +439,14 @@ export function createWorld(host) {
   Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:1,far:28});
   sun.shadow.normalBias=.028;
   scene.add(sun);
-  const camera=new THREE.OrthographicCamera(-8,8,6,-6,.1,100);
-  camera.position.set(5,13,21);
-  camera.lookAt(0, .79, -.27);
+  const camera=new THREE.PerspectiveCamera(58,1,.09,68);
   const bakery=new THREE.Group();
   scene.add(bakery);
   const repair=makeRoom(bakery);
   const cookieHead=makeCookie(bakery);
+  const garden=new THREE.Group();
+  bakery.add(garden);
+  makeGardenBackdrop(garden);
   const village=new THREE.Group();
   scene.add(village);
   const updateVillage=makeVillage(village);
@@ -448,35 +458,50 @@ export function createWorld(host) {
   scene.add(sparkles);
   celShade(scene,cookieHead.parent);
   batchVillage(village);
+  batchVillage(garden);
   const projected=new THREE.Vector3();
   const ray=new THREE.Raycaster();
   const floor=new THREE.Plane(point(0,1,0),0);
-  const right=point(1,0,0).transformDirection(camera.matrixWorld);
-  let width=1,height=1,area='bakery';
-  const target=point(0,.79,-.27);
-  const targetPosition=point(0,0,0);
+  const right=point(1,0,0);
+  const cameraAim=point(0,0,0),desired=point(0,0,0),focus=point(0,0,0);
+  const cameraRay=new THREE.Ray();
+  const obstruction=point(0,0,0);
+  let width=1,height=1,area='bakery',yaw=.58,pitch=.40,armClearance=null;
+  const boxes=entries=>entries.map(({x,z,w,d,h})=>new THREE.Box3(
+    point(x-w,-.12,z-d),point(x+w,h,z+d)
+  ));
+  const bakeryObstacles=boxes([
+    ...furniture.map((item,i)=>({...item,h:[1.29,1.25,2.28,2.8,1.45,.9][i]})),
+    ...wall.filter((_,i)=>i%3===0).map(({x,z})=>({x,z,w:.30,d:.22,h:3.85}))
+  ]);
+  const villageCameraBoxes=boxes(villageObstacles);
 
   function view() {
-    const aspect=width/height;
-    const villageView=area==='village';
-    const halfHeight=villageView ? 8.0 : Math.max(6.20,8.52/aspect);
-    camera.left=-halfHeight*aspect;
-    camera.right=halfHeight*aspect;
-    camera.top=halfHeight;
-    camera.bottom=-halfHeight;
+    camera.aspect=width/height;
+    camera.fov=camera.aspect<.8?68:56;
     camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
   }
 
   function follow(actor) {
-    if(area==='village') {
-      const mobile=width<760;
-      targetPosition.set(actor.x*(mobile?.82:.54),.56,actor.z*(mobile?.64:.38)-1.3);
-      if(actor.moving) target.lerp(targetPosition,.12);
-      else target.copy(targetPosition);
-    } else target.set(0,.79,-.27);
-    camera.position.copy(target).add(point(5,12.21,21.27));
-    camera.lookAt(target);
+    const x=Math.sin(yaw),z=Math.cos(yaw);
+    const floor=actor.y-(actor.lift || 0);
+    const arm=area==='village'?5.50:5.05;
+    right.set(z,0,-x);
+    focus.set(actor.x,floor+.92,actor.z);
+    cameraAim.set(actor.x-x*1.16,floor+.99,actor.z-z*1.16);
+    desired.set(focus.x+x*arm*Math.cos(pitch),focus.y+arm*Math.sin(pitch),focus.z+z*arm*Math.cos(pitch));
+
+    cameraRay.origin.copy(focus);
+    cameraRay.direction.copy(desired).sub(focus).normalize();
+    let clear=arm;
+    for(const box of area==='village'?villageCameraBoxes:bakeryObstacles) {
+      if(box.containsPoint(focus) || !cameraRay.intersectBox(box,obstruction)) continue;
+      const hit=obstruction.distanceTo(focus);
+      if(hit<clear) clear=Math.max(.75,hit-.25);
+    }
+    armClearance=armClearance===null || clear<armClearance ? clear : THREE.MathUtils.lerp(armClearance,clear,.18);
+    camera.position.copy(focus).addScaledVector(cameraRay.direction,armClearance);
+    camera.lookAt(cameraAim);
     camera.updateMatrixWorld();
   }
 
@@ -492,11 +517,22 @@ export function createWorld(host) {
   return {
     ready:repair,
     right,
+    bearing(actor,station) { return Math.atan2(station.x-actor.x,actor.z-station.z)+yaw; },
+    look(dx,dy) {
+      yaw-=dx*.008;
+      pitch=THREE.MathUtils.clamp(pitch+dy*.005,.13,.82);
+      right.set(Math.cos(yaw),0,-Math.sin(yaw));
+    },
     setArea(next,actor) {
       area=next;
+      yaw=next==='bakery'?.78:-1.39;
+      pitch=.40;
+      armClearance=null;
       bakery.visible=next==='bakery';
       village.visible=!bakery.visible;
-      renderer.setClearColor(bakery.visible?'#e7ddca':'#cedcc0');
+      const sky=bakery.visible?'#f2d9c2':'#dfecd7';
+      renderer.setClearColor(sky);
+      scene.fog.color.set(sky);
       const extent=bakery.visible?9:16;
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
       sun.shadow.camera.updateProjectionMatrix();
@@ -515,6 +551,7 @@ export function createWorld(host) {
     },
     project(x,y,z) {
       projected.set(x,y,z).project(camera);
+      if(projected.z< -1 || projected.z>1) return [-999,-999];
       return [((projected.x+1)/2)*width, ((1-projected.y)/2)*height];
     },
     render(actor,time,reduced,magic) {

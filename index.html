@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf1e5">
   <title>Oreo’s Bakery</title>
-  <link rel="stylesheet" href="./style.css?v=village">
+  <link rel="stylesheet" href="./style.css?v=play">
 </head>
 <body>
   <div class="shell">
@@ -37,6 +37,7 @@
         <div class="stock"><span aria-hidden="true">♨</span><div><h3>Ready to sell</h3><p id="stock">The display is empty.</p></div></div>
       </aside>
     </main>
+    <div id="move-stick" class="move-stick" aria-hidden="true" hidden><span>✥</span></div>
     <footer><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move</span><span><kbd>E</kbd> to interact</span><span>Tap a station to walk there</span></footer>
   </div>
   <dialog id="panel" aria-labelledby="panel-title">
@@ -44,6 +45,6 @@
     <h2 id="panel-title"></h2>
     <div id="panel-body"></div>
   </dialog>
-  <script type="module" src="./game.js?v=village"></script>
+  <script type="module" src="./game.js?v=play"></script>
 </body>
 </html>

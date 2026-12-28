@@ -1,5 +1,6 @@
 import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=village';
 import { villageStations, villageWalkable, villageFloor } from './village.js?v=village';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=play';
 
 const recipes = [
   {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, heat:170, order:['Butter','Sugar','Flour']},
@@ -11,7 +12,6 @@ const repairs = [
   {id:'oven', name:'Tune the oven', cost:40},
   {id:'sign', name:'Fix the shop sign', cost:55}
 ];
-const ingredients = ['Butter','Cinnamon','Eggs','Flour','Milk','Strawberries','Sugar'];
 const storage = 'oreos-bakery-progress-v1';
 const $ = id => document.getElementById(id);
 const panel = $('panel');
@@ -20,6 +20,44 @@ const keys = new Set();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const actor = {x:0, y:0, z:3.33, facing:2.65, steps:0, moving:false};
 const buttons = new Map();
+const stick=$('move-stick');
+const touchMove={x:0,z:0};
+let stickPointer=null;
+
+function stopStick() {
+  const pointer=stickPointer;
+  stickPointer=null;
+  touchMove.x=touchMove.z=0;
+  stick.style.removeProperty('--stick-x');
+  stick.style.removeProperty('--stick-y');
+  if(pointer!==null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
+}
+
+function steer(event) {
+  const bounds=stick.getBoundingClientRect();
+  const radius=bounds.width*.29;
+  const dx=event.clientX-bounds.left-bounds.width/2;
+  const dz=event.clientY-bounds.top-bounds.height/2;
+  const length=Math.hypot(dx,dz);
+  const size=Math.min(1,length/radius);
+  const travel=length<3?0:size;
+  touchMove.x=length?travel*dx/length:0;
+  touchMove.z=length?travel*dz/length:0;
+  stick.style.setProperty('--stick-x',touchMove.x*radius+'px');
+  stick.style.setProperty('--stick-y',touchMove.z*radius+'px');
+}
+
+stick.addEventListener('pointerdown',event=>{
+  if(stickPointer!==null || event.button!==0) return;
+  stickPointer=event.pointerId;
+  stick.setPointerCapture(stickPointer);
+  steer(event);
+});
+stick.addEventListener('pointermove',event=>{
+  if(event.pointerId===stickPointer) steer(event);
+});
+stick.addEventListener('lostpointercapture',stopStick);
+stick.addEventListener('pointerup',event=>{ if(event.pointerId===stickPointer) stopStick(); });
 const state = {met:false, power:false, taught:false, coins:0, stock:[], repaired:[]};
 
 try {
@@ -144,10 +182,12 @@ function save() {
 
 function show(label,title) {
   keys.clear();
+  stopStick();
   $('panel-label').textContent=label;
   $('panel-title').textContent=title;
   body.replaceChildren();
   if(!panel.open) panel.showModal();
+  panel.scrollTop=0;
 }
 
 function backToBakery() { panel.close(); }
@@ -155,41 +195,11 @@ $('close').addEventListener('click',backToBakery);
 panel.addEventListener('close',()=>{ keys.clear(); });
 $('guide').addEventListener('click',()=>{
   show('CONTROLS','How to play');
-  copy('Use WASD or the arrow keys to move, then press E near a station. You can also click or tap a station and Oreo will walk to it.');
-  copy('Talk to Cookie, then use the baking table. Follow the recipe, time the oven, and sell your batches for coins. Complete the three repair puzzles to save the bakery.');
+  copy('Move with the round joystick, WASD, or the arrows. Press E near a station, or tap the station and Oreo will walk there.');
+  copy('Talk to Cookie, then use the baking table. Catch the ingredients, whisk the batter, then pull your tray out at the recipe heat. Sell batches for coins. Complete the three repair puzzles to save the bakery.');
   copy('Use Village lane to head outside. Click the ground to walk, or choose a landmark from the village map. Your bakery progress saves in this browser.');
   choice('Back',backToBakery,body,'primary');
 });
-
-function mix(order, complete, mistake) {
-  const steps=node('div','','steps');
-  steps.setAttribute('aria-label','Recipe order');
-  const chips=order.map((ingredient,i)=>{
-    const chip=node('span',ingredient,i===0?'step current':'step');
-    steps.append(chip);
-    return chip;
-  });
-  const choices=node('div','','choices row');
-  const feedback=node('div','','feedback');
-  feedback.setAttribute('role','status');
-  body.append(steps,choices,feedback);
-  let index=0;
-  for(const ingredient of ingredients) choice(ingredient,()=>{
-    if(ingredient!==order[index]) {
-      feedback.textContent='Try '+order[index].toLowerCase()+' next.';
-      mistake?.();
-      return;
-    }
-    chips[index].className='step done';
-    index++;
-    if(index===order.length) {
-      complete();
-      return;
-    }
-    chips[index].classList.add('current');
-    feedback.textContent=ingredient+' added.';
-  },choices);
-}
 
 function cookie() {
   if(!state.met) {
@@ -205,13 +215,16 @@ function cookie() {
   if(state.power && !state.taught) {
     show('COOKIE','Teach Cookie to bake');
     portrait('Cookie','“You made the batter sparkle! Can you show me what goes into strawberry cake? I’ll help with every batch after that.”');
-    mix(recipes[1].order,()=>{
-      state.taught=true;
-      save();
-      show('COOKIE','You make a good team');
-      portrait('Cookie','Cookie will help finish every batch you make from now on. Her extra treats earn 8 more coins per sale.');
-      choice('Back to the bakery',backToBakery,body,'primary');
-    });
+    choice('Show Cookie',()=>{
+      show('LESSON WITH COOKIE','Catch the cake ingredients');
+      catchIngredients(body,recipes[1].order,()=>{
+        state.taught=true;
+        save();
+        show('COOKIE','You make a good team');
+        portrait('Cookie','Cookie will help finish every batch you make from now on. Her extra treats earn 8 more coins per sale.');
+        choice('Back to the bakery',backToBakery,body,'primary');
+      },{gentle:reduced.matches});
+    },body,'primary');
     return;
   }
   show('COOKIE',state.taught?'Oreo’s baking partner':'The mixing bowl is ready');
@@ -231,11 +244,9 @@ function bake() {
   body.append(options);
   for(const recipe of recipes) {
     const button=choice(recipe.icon+' '+recipe.name,()=>{
-      show('BAKING TABLE','Mix '+recipe.name.toLowerCase());
-      copy('Add the ingredients in the order shown.');
-      let clean=true;
-      mix(recipe.order,()=>whiskBatter(recipe,clean),()=>{ clean=false; });
-      body.querySelector('button')?.focus();
+      show('BAKING TABLE','Catch the ingredients');
+      copy('Slide the bowl under the falling ingredients. Use your finger, mouse, or the arrow keys.');
+      catchIngredients(body,recipe.order,clean=>whiskBatter(recipe,clean),{gentle:reduced.matches});
     },options,'choice',recipe.price+' coins per batch');
     button.disabled=!state.power && recipe.id!=='cookies';
   }
@@ -248,7 +259,7 @@ function whiskBatter(recipe,clean) {
   bowl.type='button';
   bowl.setAttribute('aria-label','Whisk the batter');
   const surface=node('span','','batter');
-  const whisk=node('span','╱','whisk');
+  const whisk=node('span','','whisk');
   bowl.append(surface,whisk);
   const progress=node('progress','','whisk-progress');
   progress.max=5;
@@ -311,35 +322,13 @@ function whiskBatter(recipe,clean) {
   bowl.addEventListener('lostpointercapture',()=>{ pointer=null; });
   bowl.addEventListener('click',event=>{ if(event.detail===0) tap(); });
   choice('Whisk',tap,options);
+  bowl.focus({preventScroll:true});
 }
 
 function ovenHeat(recipe,clean) {
-  show('OVEN','Take the tray out');
-  copy(recipe.name+' are ready to come out at '+recipe.heat+'°C. Adjust the heat, then take out the tray when the thermometer reaches that temperature.');
-  let heat=150;
-  const chamber=node('div','','oven-chamber');
-  const temperature=node('output',heat+'°C','oven-temperature');
-  temperature.setAttribute('aria-label','Current oven temperature');
-  const tray=node('div','','oven-tray');
-  tray.append(...Array.from({length:5},()=>node('i')));
-  chamber.append(temperature,tray);
-  const options=node('div','','choices row');
-  const feedback=node('div','','feedback');
-  feedback.setAttribute('role','status');
-  body.append(chamber,options,feedback);
-  function adjust(amount) {
-    heat=Math.max(120,Math.min(230,heat+amount));
-    temperature.textContent=heat+'°C';
-    chamber.style.setProperty('--heat',(heat-120)/110);
-    feedback.textContent=heat<recipe.heat?'The tray needs a little more heat.':heat>recipe.heat?'The oven is too hot. Turn it down.':'The tray has reached the recipe temperature.';
-  }
-  choice('− Lower heat',()=>adjust(-10),options);
-  choice('+ Raise heat',()=>adjust(10),options);
-  choice('Take tray out',()=>{
-    if(heat===recipe.heat) finishBatch(recipe,clean);
-    else adjust(0);
-  },body,'primary');
-  chamber.style.setProperty('--heat',(heat-120)/110);
+  show('OVEN','Bake '+recipe.name.toLowerCase());
+  copy('Drag around the dial to set the heat. When the oven reaches the recipe temperature, drag the tray to the right to take it out.');
+  bakeTray(body,recipe,()=>finishBatch(recipe,clean));
 }
 
 function finishBatch(recipe, perfect) {
@@ -350,7 +339,7 @@ function finishBatch(recipe, perfect) {
   magicUntil=performance.now()+2700;
   show(discovered?'PURRFECT BAKING':'BATCH COMPLETE',discovered?'Oreo discovers her superpower!':recipe.name+' are ready');
   if(discovered) {
-    portrait('Oreo','Golden sparks leap from Oreo’s paws as she bakes. She can now use Purrfect Baking to pull a tray at just the right moment. Go show Cookie!');
+    portrait('Oreo','Golden sparks leap from Oreo’s paws as she bakes. Purrfect Baking makes it easier to keep a steady whisking pace. Go show Cookie!');
   } else {
     copy(perfect?'A purrfect batch. Your treats are ready to sell with a 6-coin bonus.':'Your treats are ready to sell at the counter.');
   }
@@ -393,72 +382,18 @@ function finishRepair(repair) {
 }
 
 function windowPuzzle(repair) {
-  show('WINDOW','Fit three new panes');
-  copy('The empty spaces are square on the left, round in the middle, and arched on the right.');
-  const order=['Square','Round','Arched'];
-  const steps=node('div','','steps');
-  const spaces=order.map((_,i)=>node('span',String(i+1),'step'));
-  steps.append(...spaces);
-  const options=node('div','','choices row');
-  const feedback=node('div','','feedback');
-  feedback.setAttribute('role','status');
-  body.append(steps,options,feedback);
-  let index=0;
-  for(const [name,icon] of [['Arched','∩'],['Square','□'],['Round','○']]) choice(icon+' '+name,()=>{
-    if(name!==order[index]) {
-      feedback.textContent='Try a different pane for space '+(index+1)+'.';
-      return;
-    }
-    spaces[index].textContent=icon+' '+name;
-    spaces[index].classList.add('done');
-    index++;
-    feedback.textContent='That pane fits!';
-    if(index===order.length) finishRepair(repair);
-  },options);
+  show('WINDOW','Fit the stained glass');
+  repairWindow(body,()=>finishRepair(repair));
 }
 
 function ovenPuzzle(repair) {
-  show('OVEN','Tune three oven dials');
-  copy('Cookie’s test settings are Heat 180°, Fan 2, Timer 12 min. Click a dial to cycle through its settings.');
-  const dials=[
-    {name:'Heat',values:['160°','180°','200°'],target:1,current:0},
-    {name:'Fan',values:['1','2','3'],target:1,current:2},
-    {name:'Timer',values:['8 min','10 min','12 min'],target:2,current:0}
-  ];
-  const options=node('div','','choices row');
-  const feedback=node('div','','feedback');
-  feedback.setAttribute('role','status');
-  body.append(options,feedback);
-  for(const dial of dials) choice(dial.name+' '+dial.values[dial.current],event=>{
-    dial.current=(dial.current+1)%dial.values.length;
-    event.currentTarget.textContent=dial.name+' '+dial.values[dial.current];
-  },options);
-  choice('Test the oven',()=>{
-    if(dials.every(dial=>dial.current===dial.target)) finishRepair(repair);
-    else feedback.textContent='Check the dials against Cookie’s settings and test again.';
-  },body,'primary');
+  show('OVEN','Reconnect the heat pipes');
+  repairPipes(body,()=>finishRepair(repair));
 }
 
 function signPuzzle(repair) {
-  show('SHOP SIGN','Balance the sign');
-  copy('The right side is too low. Use the wedges to bring the sign to level.');
-  let tilt=3;
-  const sign=node('div','OREO’S BAKERY','repair-sign');
-  const options=node('div','','choices row');
-  const feedback=node('div','','feedback');
-  feedback.setAttribute('role','status');
-  body.append(sign,options,feedback);
-  const balance=()=>{
-    sign.style.transform='rotate('+(tilt*5)+'deg)';
-    feedback.textContent=tilt===0?'Level!':tilt>0?'Right low by '+tilt+' '+(tilt===1?'notch.':'notches.'):'Left low by '+Math.abs(tilt)+' '+(tilt===-1?'notch.':'notches.');
-  };
-  choice('Raise the left',()=>{ tilt=Math.min(6,tilt+1); balance(); },options);
-  choice('Raise the right',()=>{ tilt=Math.max(-6,tilt-1); balance(); },options);
-  choice('Secure the sign',()=>{
-    if(tilt===0) finishRepair(repair);
-    else feedback.textContent='Level the sign before securing it.';
-  },body,'primary');
-  balance();
+  show('SHOP SIGN','Balance the hanging sign');
+  balanceSign(body,()=>finishRepair(repair));
 }
 
 function repairStation(id) {
@@ -565,7 +500,7 @@ window.addEventListener('keydown',event=>{
   }
 });
 window.addEventListener('keyup',event=>keys.delete(event.code));
-window.addEventListener('blur',()=>keys.clear());
+window.addEventListener('blur',()=>{ keys.clear(); stopStick(); });
 
 function moveBy(dx,dz) {
   const x=actor.x,z=actor.z;
@@ -581,13 +516,13 @@ function updateActor(dt) {
   actor.moving=false;
   if(!playing || panel.open) return;
   const pressed=(first,second)=>Number(keys.has(first)||keys.has(second));
-  const x=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft');
-  const z=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp');
+  const x=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+touchMove.x;
+  const z=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')+touchMove.z;
   if(x || z) {
     route=[];
     destination=null;
     const {x:right,z:back}=world.right;
-    const speed=(pressed('ShiftLeft','ShiftRight')?5.7:3.6)*dt/Math.hypot(x,z);
+    const speed=(pressed('ShiftLeft','ShiftRight')?5.7:3.6)*dt/Math.max(1,Math.hypot(x,z));
     moveBy((right*x-back*z)*speed,(back*x+right*z)*speed);
     return;
   }
@@ -613,7 +548,7 @@ function updateActor(dt) {
 function frame(now) {
   const dt=Math.min(.12,(now-last)/1000);
   last=now;
-  if(playing) {
+  if(playing && !panel.open) {
     updateActor(dt);
     actor.y=area==='village'?villageFloor(actor.x,actor.z):0;
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
@@ -661,6 +596,7 @@ try {
     playing=true;
     document.body.classList.add('playing');
     $('journal').hidden=false;
+    stick.hidden=false;
     $('intro').hidden=true;
     $('stations').hidden=false;
     $('room-label').hidden=false;

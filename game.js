@@ -74,6 +74,16 @@ try {
 
 let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
 let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
+let goalStation=null;
+const actionPrompt=$('interact');
+
+$('hud-goal').addEventListener('click',()=>{
+  if(goalStation) select(goalStation);
+});
+actionPrompt.addEventListener('click',()=>{
+  const station=getNear();
+  if(station && !panel.open) interact(station);
+});
 
 function setArea(next) {
   area=next;
@@ -159,6 +169,11 @@ function refresh() {
   $('coins').textContent=state.coins;
   $('goal').textContent=title;
   $('goal-copy').textContent=detail;
+  goalStation=target ? stations.find(station=>station.id===(area==='village'?'home':target)) : null;
+  $('hud-goal').disabled=!goalStation;
+  $('hud-goal-label').textContent=goalStation?.id==='home'?'Back to the bakery':title;
+  $('hud-repairs').textContent=state.repaired.length+' / '+repairs.length+' repairs';
+  $('hud-repair-progress').value=state.repaired.length;
   $('repair-count').textContent=state.repaired.length+' / '+repairs.length;
   $('repair-list').replaceChildren(...repairs.map(repair=>{
     const item=node('li');
@@ -171,7 +186,7 @@ function refresh() {
     return count ? count+' × '+recipe.name.toLowerCase() : '';
   }).filter(Boolean);
   $('stock').textContent=counts.join(' · ') || 'The display is empty.';
-  for(const [id,button] of buttons) button.classList.toggle('task',id===target);
+  for(const [id,button] of buttons) button.classList.toggle('task',id===goalStation?.id);
   world?.ready(state.repaired);
 }
 
@@ -183,6 +198,7 @@ function save() {
 function show(label,title) {
   keys.clear();
   stopStick();
+  actionPrompt.hidden=true;
   $('panel-label').textContent=label;
   $('panel-title').textContent=title;
   body.replaceChildren();
@@ -481,6 +497,33 @@ function select(station) {
   }
 }
 
+function describeAction(station) {
+  const repair=repairs.find(item=>item.id===station.id);
+  if(repair) {
+    if(!state.repaired.includes(repair.id) && state.coins>=repair.cost) return repair.name;
+    return 'Inspect the '+station.name.toLowerCase();
+  }
+  const labels={
+    cookie:state.power && !state.taught?'Teach Cookie to bake':'Talk to Cookie',
+    bake:state.met?'Choose a recipe':'Check the baking table',
+    sell:state.stock.length?'Sell your baked goods':'Check the sales counter',
+    outside:'Visit Sakura Village',
+    home:'Enter the bakery',
+    bridge:'Watch the stream',
+    tea:'Visit the tea house',
+    onsen:'Rest by the onsen',
+    temple:'Visit the temple'
+  };
+  return labels[station.id] || station.name;
+}
+
+function updatePrompt(station) {
+  const label=station ? describeAction(station) : '';
+  const text=$('interact-label');
+  if(text.textContent!==label) text.textContent=label;
+  actionPrompt.hidden=!station;
+}
+
 const getNear=()=>stations.reduce((nearest,station)=>{
   const range=distance(actor,station);
   return range<1.03 && (!nearest || range<distance(actor,nearest)) ? station : nearest;
@@ -552,7 +595,8 @@ function frame(now) {
     updateActor(dt);
     actor.y=area==='village'?villageFloor(actor.x,actor.z):0;
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
-    const near=getNear();
+    const near=destination ? null : getNear();
+    updatePrompt(panel.open ? null : near);
     for(const station of stations) {
       const button=buttons.get(station.id);
       const [x,y]=world.project(station.mx,station.my,station.mz);
@@ -562,7 +606,6 @@ function frame(now) {
       button.style.left=x+'px';
       button.style.top=y+'px';
       button.classList.toggle('near',near===station);
-      button.lastElementChild.hidden=near!==station;
     }
   }
   requestAnimationFrame(frame);
@@ -573,10 +616,6 @@ try {
   for(const station of [...bakeryStations,...villageStations]) {
     const button=node('button',station.name,'station');
     button.type='button';
-    const hint=node('kbd','E');
-    hint.hidden=true;
-    hint.setAttribute('aria-hidden','true');
-    button.append(hint);
     button.hidden=!stations.includes(station);
     button.addEventListener('click',()=>select(station));
     buttons.set(station.id,button);
@@ -600,6 +639,7 @@ try {
     $('intro').hidden=true;
     $('stations').hidden=false;
     $('room-label').hidden=false;
+    $('hud-goal').hidden=false;
     $('journal').focus({preventScroll:true});
   });
   requestAnimationFrame(frame);

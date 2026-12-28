@@ -5,12 +5,17 @@ A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* des
 [Play Oreo’s Bakery](https://amberroseio.github.io/oreos-bakery/)
 
 - Move with WASD or the arrow keys. Press E to use a nearby station.
-- Click or tap a station to have Oreo walk there.
-- Add ingredients in recipe order, then time the oven to bake the batch.
+- Click or tap the ground to walk there. Click or tap a station to walk there and interact.
+- Use Village lane to visit Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
+- Add ingredients in recipe order. Whisk in smooth circles or tap Whisk at a steady pace, then bring the oven to the recipe temperature before taking the tray out.
 - Sell batches at the counter and spend the coins after completing each repair puzzle.
 - Progress is saved in the browser.
 
 Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s rigged cat model and walk animation. WebGL 2 is required. The Three.js license is included in `vendor`.
+
+## Village layout
+
+[village.js](village.js) holds the landmark coordinates, walkable ground, bridge elevation, and reusable scenery builders for the village.
 
 ## Cover illustration
 

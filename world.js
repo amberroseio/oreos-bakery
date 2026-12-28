@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { makeCat, shape } from './cats.js';
+import { makeVillage } from './village.js?v=village';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 24, 16);
@@ -67,7 +68,8 @@ export const stations = [
   { id:'sell', name:'Sales counter', x:2.4, z:2.15, mx:4.25, my:2.02, mz:2.14 },
   { id:'window', name:'Window', x:-4.2, z:-2.75, mx:-3.9, my:3.45, mz:-4.55 },
   { id:'oven', name:'Oven', x:3.55, z:-2.13, mx:3.65, my:3, mz:-3.75 },
-  { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 }
+  { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 },
+  { id:'outside', name:'Village lane', x:3.9, z:3.9, mx:3.7, my:.66, mz:4.15 }
 ];
 
 const furniture = [
@@ -269,6 +271,8 @@ function makeRoom(scene) {
   box(sign,'#9a6a65',.12,-.05,.168,.42,.048,.025);
   box(sign,'#9a6a65',.17,.09,.168,.53,.048,.025);
 
+  const mat=box(scene,'#82a599',3.9,.015,4.14,1.38,.03,.51);
+  mat.castShadow=false;
   return repaired => {
     crack.visible=!repaired.includes('window');
     for(const pane of glass) pane.material = materials[repaired.includes('window') ? 'glassWarm' : 'glassCool'];
@@ -301,8 +305,14 @@ export function createWorld(host) {
   const camera=new THREE.OrthographicCamera(-8,8,6,-6,.1,100);
   camera.position.set(5,13,21);
   camera.lookAt(0, .79, -.27);
-  const repair=makeRoom(scene);
-  const cookieHead=makeCookie(scene);
+  const bakery=new THREE.Group();
+  scene.add(bakery);
+  const repair=makeRoom(bakery);
+  const cookieHead=makeCookie(bakery);
+  const village=new THREE.Group();
+  scene.add(village);
+  const updateVillage=makeVillage(village);
+  village.visible=false;
   const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#a69652',size:1.18,spotted:true });
   const sparkles=new THREE.Group();
   const sparkShape=new THREE.OctahedronGeometry(.095);
@@ -310,18 +320,41 @@ export function createWorld(host) {
   scene.add(sparkles);
   celShade(scene,cookieHead.parent);
   const projected=new THREE.Vector3();
-  let width=1,height=1;
-  function resize() {
-    width=host.clientWidth || 1;
-    height=host.clientHeight || 1;
+  const ray=new THREE.Raycaster();
+  const floor=new THREE.Plane(point(0,1,0),0);
+  const right=point(1,0,0).transformDirection(camera.matrixWorld);
+  let width=1,height=1,area='bakery';
+  const target=point(0,.79,-.27);
+  const targetPosition=point(0,0,0);
+
+  function view() {
     const aspect=width/height;
-    const halfHeight=Math.max(5.65,8.09/aspect);
+    const villageView=area==='village';
+    const halfHeight=villageView ? 8.0 : Math.max(5.92,8.35/aspect);
     camera.left=-halfHeight*aspect;
     camera.right=halfHeight*aspect;
     camera.top=halfHeight;
     camera.bottom=-halfHeight;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  function follow(actor) {
+    if(area==='village') {
+      const mobile=width<760;
+      targetPosition.set(actor.x*(mobile?.82:.54),.56,actor.z*(mobile?.64:.38)-1.3);
+      if(actor.moving) target.lerp(targetPosition,.12);
+      else target.copy(targetPosition);
+    } else target.set(0,.79,-.27);
+    camera.position.copy(target).add(point(5,12.21,21.27));
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+  }
+
+  function resize() {
+    width=host.clientWidth || 1;
+    height=host.clientHeight || 1;
+    view();
     renderer.setSize(width,height);
   }
   const observer=new ResizeObserver(resize);
@@ -329,13 +362,33 @@ export function createWorld(host) {
   resize();
   return {
     ready:repair,
-    right:point(1,0,0).transformDirection(camera.matrixWorld),
+    right,
+    setArea(next,actor) {
+      area=next;
+      bakery.visible=next==='bakery';
+      village.visible=!bakery.visible;
+      renderer.setClearColor(bakery.visible?'#f1c8c0':'#cedcc0');
+      const extent=bakery.visible?9:16;
+      Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
+      sun.shadow.camera.updateProjectionMatrix();
+      view();
+      follow(actor);
+    },
+    groundAt(clientX,clientY) {
+      const rect=host.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(
+        2*(clientX-rect.left)/width-1,1-2*(clientY-rect.top)/height
+      ),camera);
+      return ray.ray.intersectPlane(floor,point(0,0,0));
+    },
     project(x,y,z) {
       projected.set(x,y,z).project(camera);
       return [((projected.x+1)/2)*width, ((1-projected.y)/2)*height];
     },
     render(actor,time,reduced,magic) {
+      follow(actor);
       cat.pose(actor,time,actor.moving,reduced);
+      if(area==='village') updateVillage(time,reduced);
       cookieHead.rotation.z=reduced ? 0 : .047*Math.sin(time*1.4);
       sparkles.visible=magic;
       sparkles.position.set(actor.x,1.25,actor.z);

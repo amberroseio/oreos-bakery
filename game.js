@@ -1,9 +1,10 @@
-import { createWorld, stations, walkable } from './world.js';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=village';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=village';
 
 const recipes = [
-  {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, order:['Butter','Sugar','Flour']},
-  {id:'cake', name:'Strawberry cake', icon:'🍰', price:38, order:['Eggs','Sugar','Flour','Strawberries']},
-  {id:'buns', name:'Cinnamon buns', icon:'🥐', price:44, order:['Milk','Flour','Butter','Cinnamon']}
+  {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, heat:170, order:['Butter','Sugar','Flour']},
+  {id:'cake', name:'Strawberry cake', icon:'🍰', price:38, heat:180, order:['Eggs','Sugar','Flour','Strawberries']},
+  {id:'buns', name:'Cinnamon buns', icon:'🥐', price:44, heat:190, order:['Milk','Flour','Butter','Cinnamon']}
 ];
 const repairs = [
   {id:'window', name:'Patch the window', cost:25},
@@ -33,7 +34,40 @@ try {
   // Storage is optional.
 }
 
-let world, playing=false, route=[], destination=null, toastTimer, last=0, meter=null, magicUntil=0;
+let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
+let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
+
+function setArea(next) {
+  area=next;
+  const outside=next==='village';
+  stations=outside?villageStations:bakeryStations;
+  walkable=outside?villageWalkable:bakeryWalkable;
+  route=[];
+  destination=null;
+  Object.assign(actor,outside?{x:-7.30,y:0,z:4.55,facing:2.65}:{x:3.65,y:0,z:3.65,facing:.18});
+  $('area-name').textContent=outside?'Sakura village':'The bakery';
+  $('map').hidden=!outside;
+  $('stations').setAttribute('aria-label',outside?'Village landmarks':'Bakery stations');
+  for(const [id,button] of buttons) button.hidden=!stations.some(station=>station.id===id);
+  world.setArea(next,actor);
+  refresh();
+}
+
+$('journal').addEventListener('click',()=>{
+  const open=document.body.classList.toggle('notebook-open');
+  $('journal').setAttribute('aria-expanded',open);
+});
+
+$('map').addEventListener('click',()=>{
+  show('SAKURA VILLAGE','Where to?');
+  copy('Choose a landmark and Oreo will follow the path there.');
+  const options=node('div','','choices');
+  body.append(options);
+  for(const station of villageStations) choice(station.name,()=>{
+    panel.close();
+    select(station);
+  },options);
+});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const node=(tag, text, className)=>{
   const element=document.createElement(tag);
@@ -109,7 +143,6 @@ function save() {
 }
 
 function show(label,title) {
-  meter=null;
   keys.clear();
   $('panel-label').textContent=label;
   $('panel-title').textContent=title;
@@ -119,13 +152,12 @@ function show(label,title) {
 
 function backToBakery() { panel.close(); }
 $('close').addEventListener('click',backToBakery);
-panel.addEventListener('close',()=>{ meter=null; keys.clear(); });
-panel.addEventListener('cancel',()=>{ meter=null; });
+panel.addEventListener('close',()=>{ keys.clear(); });
 $('guide').addEventListener('click',()=>{
   show('CONTROLS','How to play');
   copy('Use WASD or the arrow keys to move, then press E near a station. You can also click or tap a station and Oreo will walk to it.');
   copy('Talk to Cookie, then use the baking table. Follow the recipe, time the oven, and sell your batches for coins. Complete the three repair puzzles to save the bakery.');
-  copy('Your progress saves in this browser.');
+  copy('Use Village lane to head outside. Click the ground to walk, or choose a landmark from the village map. Your bakery progress saves in this browser.');
   choice('Back',backToBakery,body,'primary');
 });
 
@@ -202,48 +234,112 @@ function bake() {
       show('BAKING TABLE','Mix '+recipe.name.toLowerCase());
       copy('Add the ingredients in the order shown.');
       let clean=true;
-      mix(recipe.order,()=>bakeTimer(recipe,clean),()=>{ clean=false; });
+      mix(recipe.order,()=>whiskBatter(recipe,clean),()=>{ clean=false; });
       body.querySelector('button')?.focus();
     },options,'choice',recipe.price+' coins per batch');
     button.disabled=!state.power && recipe.id!=='cookies';
   }
 }
 
-function bakeTimer(recipe,clean) {
-  show('OVEN',recipe.name);
-  copy('Take the tray out when the marker reaches the green zone. You can try again if the timing is off.');
-  const gauge=node('div','','meter');
-  const zone=node('div','','zone');
-  const needle=node('div','','needle');
-  const wide=recipe.id==='cookies' ? .28 : .23;
-  const low=.64-wide/2,high=.64+wide/2;
-  zone.style.left=(low*100)+'%';
-  zone.style.width=(wide*100)+'%';
-  gauge.setAttribute('aria-hidden','true');
-  gauge.append(zone,needle);
-  const feedback=node('div','','feedback');
+function whiskBatter(recipe,clean) {
+  show('MIXING BOWL','Whisk the batter');
+  copy('Stir in circles at a steady pace. You can also tap Whisk about once a second.');
+  const bowl=node('button','','mix-bowl');
+  bowl.type='button';
+  bowl.setAttribute('aria-label','Whisk the batter');
+  const surface=node('span','','batter');
+  const whisk=node('span','╱','whisk');
+  bowl.append(surface,whisk);
+  const progress=node('progress','','whisk-progress');
+  progress.max=5;
+  progress.value=0;
+  progress.setAttribute('aria-label','Batter mixed');
+  const feedback=node('div','Start with a smooth, steady stir.','feedback');
   feedback.setAttribute('role','status');
-  body.append(gauge,feedback);
-  meter={since:performance.now(),needle};
-  const take=choice('Take tray out',()=>{
-    const position=meterPosition(performance.now());
-    if(position<low || position>high) {
-      feedback.textContent='A little '+(position<low?'early':'late')+'. Try again as the marker passes through green.';
-      return;
+  const options=node('div','','choices row');
+  body.append(bowl,progress,feedback,options);
+
+  let volume=0,angle=0,pointer=null,sampleTime=0,previousAngle=0,swept=0,lastTap=0;
+  const lower=state.power?2.4:3.2;
+  const upper=state.power?14:11;
+  function stir(speed,amount) {
+    if(speed<lower) feedback.textContent='A little quicker. The batter is still lumpy.';
+    else if(speed>upper) feedback.textContent='Ease up. Keep the whisk moving smoothly.';
+    else {
+      volume=Math.min(5,volume+amount);
+      progress.value=volume;
+      bowl.style.setProperty('--mixed',volume/5);
+      feedback.textContent=volume>=4?'Almost smooth.':'Good pace. The batter is smoothing out.';
     }
-    finishBatch(recipe,clean);
-  },body,'primary');
-  take.focus();
-  if(state.power || reduced.matches) {
-    const assist=node('div','','choices');
-    body.append(assist);
-    choice(state.power?'✦ Use Purrfect Baking':'Bake without the timing challenge',()=>finishBatch(recipe,state.power && clean),assist);
+    if(volume===5) ovenHeat(recipe,clean);
   }
+  function tap() {
+    const now=performance.now();
+    angle+=1.4;
+    bowl.style.setProperty('--whisk-angle',angle+'rad');
+    if(lastTap===0 || now-lastTap>1900) feedback.textContent='Good start. Keep tapping at the same steady pace.';
+    else stir(5.2/((now-lastTap)/1000),1);
+    lastTap=now;
+  }
+
+  function pointerAngle(event) {
+    const rect=bowl.getBoundingClientRect();
+    return Math.atan2(event.clientY-rect.top-rect.height/2,event.clientX-rect.left-rect.width/2);
+  }
+  bowl.addEventListener('pointerdown',event=>{
+    if(pointer!==null || (event.pointerType==='mouse' && event.button!==0)) return;
+    pointer=event.pointerId;
+    bowl.setPointerCapture(pointer);
+    previousAngle=pointerAngle(event);
+    sampleTime=performance.now();
+    swept=0;
+  });
+  bowl.addEventListener('pointermove',event=>{
+    if(event.pointerId!==pointer) return;
+    const next=pointerAngle(event),now=performance.now(),change=next-previousAngle;
+    const shortest=Math.atan2(Math.sin(change),Math.cos(change));
+    angle+=shortest;
+    swept+=shortest;
+    previousAngle=next;
+    bowl.style.setProperty('--whisk-angle',angle+'rad');
+    if(now-sampleTime<180) return;
+    const rotation=Math.abs(swept);
+    stir(rotation/((now-sampleTime)/1000),rotation*.39);
+    swept=0;
+    sampleTime=now;
+  });
+  bowl.addEventListener('lostpointercapture',()=>{ pointer=null; });
+  bowl.addEventListener('click',event=>{ if(event.detail===0) tap(); });
+  choice('Whisk',tap,options);
 }
 
-function meterPosition(now) {
-  const cycle=((now-meter.since)/2150)%2;
-  return cycle>1 ? 2-cycle : cycle;
+function ovenHeat(recipe,clean) {
+  show('OVEN','Take the tray out');
+  copy(recipe.name+' are ready to come out at '+recipe.heat+'°C. Adjust the heat, then take out the tray when the thermometer reaches that temperature.');
+  let heat=150;
+  const chamber=node('div','','oven-chamber');
+  const temperature=node('output',heat+'°C','oven-temperature');
+  temperature.setAttribute('aria-label','Current oven temperature');
+  const tray=node('div','','oven-tray');
+  tray.append(...Array.from({length:5},()=>node('i')));
+  chamber.append(temperature,tray);
+  const options=node('div','','choices row');
+  const feedback=node('div','','feedback');
+  feedback.setAttribute('role','status');
+  body.append(chamber,options,feedback);
+  function adjust(amount) {
+    heat=Math.max(120,Math.min(230,heat+amount));
+    temperature.textContent=heat+'°C';
+    chamber.style.setProperty('--heat',(heat-120)/110);
+    feedback.textContent=heat<recipe.heat?'The tray needs a little more heat.':heat>recipe.heat?'The oven is too hot. Turn it down.':'The tray has reached the recipe temperature.';
+  }
+  choice('− Lower heat',()=>adjust(-10),options);
+  choice('+ Raise heat',()=>adjust(10),options);
+  choice('Take tray out',()=>{
+    if(heat===recipe.heat) finishBatch(recipe,clean);
+    else adjust(0);
+  },body,'primary');
+  chamber.style.setProperty('--heat',(heat-120)/110);
 }
 
 function finishBatch(recipe, perfect) {
@@ -388,7 +484,16 @@ function interact(station) {
   const dx=station.mx-actor.x,dz=station.mz-actor.z;
   if(Math.hypot(dx,dz)>.15) actor.facing=Math.atan2(-dx,-dz);
   const actions={cookie,bake,sell};
-  if(actions[station.id]) actions[station.id]();
+  const villageCopy={
+    bridge:'The stream carries cherry petals under Oreo’s paws.',
+    tea:'Green tea and sweet rice cakes are on the tea house counter.',
+    onsen:'Oreo rests beside the warm stones while steam drifts off the spring.',
+    temple:'A little bell hangs under the temple roof. Oreo pauses on the steps.'
+  };
+  if(station.id==='outside') setArea('village');
+  else if(station.id==='home') setArea('bakery');
+  else if(station.id in villageCopy) toast(villageCopy[station.id]);
+  else if(actions[station.id]) actions[station.id]();
   else repairStation(station.id);
 }
 
@@ -405,9 +510,10 @@ function clearBetween(a,b) {
 function pathTo(start,end) {
   if(clearBetween(start,end)) return [end];
   const spacing=.38;
-  const size=34,rows=24;
-  const point=(x,z)=>({x:(x-16.5)*spacing,z:(z-12)*spacing});
-  const from=[Math.round(start.x/spacing+16.5),Math.round(start.z/spacing+12)];
+  const [size,rows]=area==='village'?[72,55]:[34,26];
+  const offsetX=(size-1)/2,offsetZ=(rows-1)/2;
+  const point=(x,z)=>({x:(x-offsetX)*spacing,z:(z-offsetZ)*spacing});
+  const from=[Math.round(start.x/spacing+offsetX),Math.round(start.z/spacing+offsetZ)];
   const key=(x,z)=>z*size+x;
   const queue=[{x:from[0],z:from[1],at:start,previous:null}];
   const visited=new Set([key(...from)]);
@@ -488,7 +594,7 @@ function updateActor(dt) {
   const point=route[0];
   if(!point) return;
   const remaining=distance(actor,point);
-  const speed=4.2*dt;
+  const speed=(area==='village'?5.7:4.2)*dt;
   if(remaining<=speed || remaining<.001) {
     actor.x=point.x;
     actor.z=point.z;
@@ -504,44 +610,56 @@ function frame(now) {
   last=now;
   if(playing) {
     updateActor(dt);
+    actor.y=area==='village'?villageFloor(actor.x,actor.z):0;
+    world.render(actor,now/1000,reduced.matches,now<magicUntil);
     const near=getNear();
     for(const station of stations) {
       const button=buttons.get(station.id);
       const [x,y]=world.project(station.mx,station.my,station.mz);
+      const scene=$('scene');
+      const visible=x>button.offsetWidth/2+2 && x<scene.clientWidth-button.offsetWidth/2-2 && y>61 && y<scene.clientHeight-23;
+      button.style.visibility=visible?'visible':'hidden';
       button.style.left=x+'px';
       button.style.top=y+'px';
       button.classList.toggle('near',near===station);
       button.lastElementChild.hidden=near!==station;
     }
-    if(meter) meter.needle.style.left=(meterPosition(now)*100)+'%';
-    world.render(actor,now/1000,reduced.matches,now<magicUntil);
   }
   requestAnimationFrame(frame);
 }
 
 try {
   world=createWorld($('scene'));
-  for(const station of stations) {
+  for(const station of [...bakeryStations,...villageStations]) {
     const button=node('button',station.name,'station');
     button.type='button';
     const hint=node('kbd','E');
     hint.hidden=true;
     hint.setAttribute('aria-hidden','true');
     button.append(hint);
+    button.hidden=!stations.includes(station);
     button.addEventListener('click',()=>select(station));
     buttons.set(station.id,button);
     $('stations').append(button);
   }
+  $('scene').addEventListener('click',event=>{
+    if(!playing || panel.open) return;
+    const point=world.groundAt(event.clientX,event.clientY);
+    if(!point || !walkable(point.x,point.z)) return;
+    destination=null;
+    route=pathTo(actor,point);
+  });
   refresh();
   $('start').disabled=false;
   $('start').textContent=state.met?'Continue baking →':'Open the bakery →';
   $('start').addEventListener('click',()=>{
     playing=true;
-    $('intro').closest('.stage').classList.add('is-playing');
+    document.body.classList.add('playing');
+    $('journal').hidden=false;
     $('intro').hidden=true;
     $('stations').hidden=false;
     $('room-label').hidden=false;
-    buttons.get(objective()[0] || 'bake').focus({preventScroll:true});
+    $('journal').focus({preventScroll:true});
   });
   requestAnimationFrame(frame);
 } catch (error) {

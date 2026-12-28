@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf1e5">
   <title>Oreo’s Bakery</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=village">
 </head>
 <body>
   <div class="shell">
     <header class="top">
       <a class="brand" href="./"><span class="logo" aria-hidden="true">♨</span> Oreo’s Bakery</a>
-      <div class="top-actions"><button id="guide" class="quiet">How to play</button><div class="wallet" aria-label="Coins"><span aria-hidden="true">◉</span> <output id="coins">0</output> coins</div></div>
+      <div class="top-actions"><button id="map" class="quiet" hidden>Village map</button><button id="journal" class="quiet" aria-expanded="false" aria-controls="notebook" hidden>Notebook</button><button id="guide" class="quiet">How to play</button><div class="wallet" aria-label="Coins"><span aria-hidden="true">◉</span> <output id="coins">0</output> coins</div></div>
     </header>
     <main class="layout">
       <section class="stage" aria-label="Bakery game">
         <div id="scene"></div>
         <div id="stations" aria-label="Bakery stations" hidden></div>
-        <div id="room-label" hidden><span aria-hidden="true">✿</span> The bakery</div>
+        <div id="room-label" hidden><span aria-hidden="true">✿</span> <span id="area-name">The bakery</span></div>
         <div id="toast" role="status"></div>
         <div id="intro" class="intro">
           <div class="intro-copy">
@@ -30,7 +30,7 @@
           <img src="./cover.jpg" alt="Oreo stirs a bowl of sparkling batter while Cookie watches in her blue pajamas.">
         </div>
       </section>
-      <aside class="notebook" aria-labelledby="notebook-title">
+      <aside class="notebook" id="notebook" aria-labelledby="notebook-title">
         <div class="notebook-heading"><span aria-hidden="true">✿</span><h2 id="notebook-title">Bakery notebook</h2></div>
         <div class="goal"><span class="small">UP NEXT</span><strong id="goal">Talk to Cookie</strong><p id="goal-copy">She’s waiting by the window.</p></div>
         <div class="repairs"><div class="repairs-heading"><h3>Bakery repairs</h3><output id="repair-count">0 / 3</output></div><div class="progress" aria-hidden="true"><i></i><i></i><i></i></div><ul id="repair-list"></ul></div>
@@ -44,6 +44,6 @@
     <h2 id="panel-title"></h2>
     <div id="panel-body"></div>
   </dialog>
-  <script type="module" src="./game.js"></script>
+  <script type="module" src="./game.js?v=village"></script>
 </body>
 </html>

@@ -67,9 +67,9 @@ body.playing{overflow:hidden}
 .oven-readouts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 5px 7px}
 .oven-target{color:#ffe5cc;font-size:.77rem;font-weight:700}
 .oven-cavity{display:flex;justify-content:center;align-items:center;min-height:86px;overflow:hidden;border-radius:8px;border:2px solid #f2c19455;background:repeating-linear-gradient(0deg,#48283855 0 13px,#f1b99925 13px 15px)}
-.pull-tray{border:2px solid #f5c5a4;touch-action:none;cursor:grab;padding:11px 18px;gap:8px;transform:translateX(var(--pull,0px)) perspective(115px) rotateX(24deg);position:relative}
+.pull-tray{border:2px solid #f5c5a4;touch-action:none;user-select:none;cursor:grab;padding:11px 18px;gap:8px;transform:translateX(var(--pull,0px)) perspective(115px) rotateX(24deg);position:relative}
 .pull-tray::after{content:"";display:block;position:absolute;right:-14px;top:28%;width:12px;height:43%;border-radius:3px;background:#c68c72;border:1px solid #f5c5a4}
-.pull-tray:active{cursor:grabbing}
+.pull-tray:active{cursor:grabbing}.pull-tray i{pointer-events:none}
 .oven-play.is-ready{border-color:#edbe80}
 .oven-play.is-ready .pull-tray{box-shadow:0 0 20px #ffcd7c77}
 .oven-tray[data-recipe="cake"] i{width:87px;height:29px;border-radius:50%;border:4px dotted #e08098}

@@ -35,8 +35,10 @@ function animate(element,update) {
 
 function drag(element,{start,move,drop,cancel}) {
   let pointer=null;
+  element.addEventListener('dragstart',event=>event.preventDefault());
   element.addEventListener('pointerdown',event=>{
     if(pointer!==null || event.button!==0) return;
+    event.preventDefault();
     pointer=event.pointerId;
     element.setPointerCapture(pointer);
     start?.(event);
@@ -154,7 +156,7 @@ export function bakeTray(parent,recipe,complete) {
   dial.append(node('i','dial-tick'));
   const setting=node('output','dial-setting');
   const feedback=status('Turn the heat dial. The oven takes a moment to warm up.');
-  let heat=150,setpoint=150,pullStart=0,pulled=0,taken=false;
+  let heat=150,setpoint=150,pullStart=0,taken=false;
   const take=button('Take tray out','primary',takeTray);
   consolePanel.append(dial,setting,take);
   parent.append(chamber,consolePanel,feedback);
@@ -191,12 +193,15 @@ export function bakeTray(parent,recipe,complete) {
     tray.style.removeProperty('--pull');
   }
   drag(tray,{
-    start:event=>{ pullStart=event.clientX; pulled=0; },
+    start:event=>{ pullStart=event.clientX; },
     move:event=>{
-      pulled=clamp(event.clientX-pullStart,0,85);
+      const pulled=clamp(event.clientX-pullStart,0,85);
       tray.style.setProperty('--pull',pulled+'px');
     },
-    drop:()=>{ if(pulled>=53) takeTray(); else tray.style.removeProperty('--pull'); },
+    drop:event=>{
+      if(event.clientX-pullStart>=53) takeTray();
+      else tray.style.removeProperty('--pull');
+    },
     cancel:()=>tray.style.removeProperty('--pull')
   });
   tray.addEventListener('keydown',event=>{

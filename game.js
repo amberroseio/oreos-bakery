@@ -1,6 +1,6 @@
 import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=village';
 import { villageStations, villageWalkable, villageFloor } from './village.js?v=village';
-import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=play';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=hands-on';
 
 const recipes = [
   {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, heat:170, order:['Butter','Sugar','Flour']},

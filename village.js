@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { shape } from './cats.js?v=hop';
+import { noren } from './fabric.js';
 
 export const villageStations = [
   {id:'home', name:'Oreo’s Bakery', x:-7.3, z:4.0, mx:-7.3, my:3.7, mz:2.95},
@@ -14,7 +15,7 @@ const buildingSites = [
   {x:7.4,z:1.5,w:2.35,d:1.85},
   {x:7.35,z:-6.1,w:2.54,d:2.05}
 ];
-const trees = [[-11.5,-5.6,1.08],[-10.8,.05,1.02],[-10.3,5.9,1.15],[-4.15,6.2,.93],
+const trees = [[-11.5,-5.6,1.08],[-10.8,.05,1.02],[-11.3,7.5,1.15],[-4.15,6.2,.93],
   [-3.75,-2.8,1.0],[-1.95,-6.7,1.13],[2.75,-7.0,.93],[3.7,.1,1.03],[10.9,-4,1.14],[11.2,5.6,1.04]];
 const spring={x:-7.65,z:-5.92,rx:2.32,rz:1.68};
 
@@ -125,9 +126,8 @@ function shop(parent,x,z,accent,bakery) {
   box(group,bark,0,2.93,1.68,4.44,.20,.19);
   box(group,plum,0,1.16,1.74,1.25,2.1,.15);
   box(group,'#d89c80',0,1.19,1.828,1.025,1.87,.06);
-  for(let i=0;i<3;i++) box(group,accent,(i-1)*.348,2.23,1.96,.328,.61,.078);
-  const crest=drum(group,'#ffe9c2',0,2.27,2.015,.125,.035);
-  crest.rotation.x=Math.PI/2;
+  noren(group,{y:2.57,z:2.01,width:1.38,height:.61,color:accent,
+    marks:bakery?['','桜','']:['','茶','']});
   if(bakery) {
     box(group,plum,-1.47,.70,2.22,.96,.11,.57);
     for(let i=0;i<3;i++) oval(group,'#de9d6c',-1.77+i*.28,.82,2.23,.12,.09,.132);
@@ -236,7 +236,8 @@ function onsen(parent) {
 
 export const villageObstacles=[
   ...buildingSites.map(site=>({...site,h:4.4})),
-  ...trees.map(([x,z])=>({x,z,w:.38,d:.38,h:3.3}))
+  ...trees.map(([x,z])=>({x,z,w:.38,d:.38,h:3.3})),
+  ...trees.map(([x,z,size])=>({x,z,w:2.19*size,d:2.16*size,bottom:1.78*size,h:4.7*size}))
 ];
 
 export function makeGardenBackdrop(group) {
@@ -283,8 +284,8 @@ export function makeVillage(group) {
     groundShape(group,side===1?'#e4c797':'#e2c495',sidePath.map(([x,z])=>[side*x,z+.66]),-.015);
   }
   bridge(group);
-  shop(group,-7.3,1.5,'#db899a',true);
-  shop(group,7.4,1.5,'#829f8f',false);
+  shop(group,-7.3,1.5,'#974d70',true);
+  shop(group,7.4,1.5,'#518276',false);
   temple(group);
   const vapor=onsen(group);
   trees.forEach(([x,z,s],i)=>cherry(group,x,z,s,i));

@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { makeCat, shape } from './cats.js?v=hop';
-import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=world';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=anime';
+import { noren } from './fabric.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 24, 16);
@@ -319,6 +320,21 @@ function makeCookie(scene) {
 function makeRoom(scene) {
   curvedBakery(scene);
 
+  for(const x of [-5.77,-2.28,1.44,5.08]) {
+    box(scene,'#855961',x,1.99,-4.96,.14,3.69,.17);
+  }
+  box(scene,'#946570',.13,3.63,-4.83,6.5,.17,.19);
+  noren(scene,{x:.03,y:3.51,z:-4.39,width:2.10,height:.50,color:'#8d5479',marks:['','桜','']});
+  for(const [x,y,z] of [[-2.80,3.14,-2.19],[2.23,3.30,-2.58]]) {
+    line(scene,'#754b59',[point(x,y+.85,z),point(x,y+.33,z)],.028);
+    oval(scene,'#f6b993',x,y,z,.26,.33,.25);
+    for(const offset of [-.18,-.09,0,.09,.18]) {
+      const rib=.261*Math.sqrt(1-(offset/.33)**2);
+      drum(scene,'#d89183',x,y+offset,z,rib,.016,rib*.97);
+    }
+    drum(scene,'#8b5967',x,y+.30,z,.135,.051);
+    drum(scene,'#8b5967',x,y-.31,z,.119,.051);
+  }
   const windowGroup = new THREE.Group();
   windowGroup.position.set(-3.94,2.53,-5.03);
   scene.add(windowGroup);
@@ -329,6 +345,8 @@ function makeRoom(scene) {
   }
   box(windowGroup,wood,0,0,.20,.11,2.1,.10);
   box(windowGroup,wood,0,0,.2,3,.10,.10);
+  for(const x of [-1.11,-.39,.39,1.11]) box(windowGroup,'#966b74',x,0,.193,.027,1.96,.024);
+  for(const y of [-.53,.53]) box(windowGroup,'#966b74',0,y,.193,2.89,.027,.024);
   box(windowGroup,cream,0,-1.12,.23,3.35,.15,.53);
   const crack = new THREE.Group();
   windowGroup.add(crack);
@@ -389,6 +407,26 @@ function makeRoom(scene) {
     drum(scene,'#f7e0c8',3.68,1.161,1.71+i*.43,.19,.06);
     oval(scene,'#ab675e',3.68,1.23,1.71+i*.43,.13,.052,.136);
   }
+  const caseGlass=new THREE.MeshBasicMaterial({
+    color:'#d3f2f0',transparent:true,opacity:.15,depthWrite:false
+  });
+  for(const [x,y,z,w,h,d] of [
+    [4.28,1.940,2.20,1.98,.027,1.94],
+    [4.28,1.545,3.177,1.98,.78,.032],
+    [3.29,1.545,2.20,.028,.78,1.94],
+    [5.27,1.545,2.20,.028,.78,1.94]
+  ]) {
+    const pane=new THREE.Mesh(cube,caseGlass);
+    pane.position.set(x,y,z);
+    pane.scale.set(w,h,d);
+    scene.add(pane);
+  }
+  for(const x of [3.29,5.27]) for(const z of [1.24,3.177]) {
+    box(scene,'#936173',x,1.55,z,.050,.81,.050);
+  }
+  box(scene,'#a97681',4.28,1.95,3.177,2.03,.050,.050);
+  box(scene,'#b47d88',4.28,1.95,1.24,2.03,.050,.050);
+  line(scene,'#fff1e6',[point(3.62,1.49,3.20),point(3.78,1.68,3.20),point(3.94,1.86,3.20)],.009);
   box(scene,'#af7473',-4.95,.67,3.28,.13,1.35,.17);
   box(scene,'#b47875',-4.95,.14,3.28,.70,.13,1.10);
   const sign = new THREE.Group();
@@ -422,7 +460,7 @@ export function createWorld(host) {
   renderer.setClearColor('#f2d9c2');
   host.append(renderer.domElement);
   const scene=new THREE.Scene();
-  scene.fog=new THREE.Fog('#f2d9c2',18,49);
+  scene.fog=new THREE.Fog('#f4dcca',15,48);
   const meadow=box(scene,'#b6c293',0,-.50,0,115,.3,115);
   meadow.castShadow=false;
   for(let i=0;i<13;i++) {
@@ -444,6 +482,11 @@ export function createWorld(host) {
   scene.add(bakery);
   const repair=makeRoom(bakery);
   const cookieHead=makeCookie(bakery);
+  for(const x of [4.69,6.58]) {
+    box(bakery,'#885966',x,1.41,5.54,.13,2.82,.15);
+    box(bakery,'#c7978b',x,.14,5.54,.32,.27,.30);
+  }
+  noren(bakery,{x:5.635,y:2.85,z:5.54,width:2.07,height:.56,color:'#8f506d',marks:['','桜','']});
   const garden=new THREE.Group();
   bakery.add(garden);
   makeGardenBackdrop(garden);
@@ -467,25 +510,25 @@ export function createWorld(host) {
   const cameraRay=new THREE.Ray();
   const obstruction=point(0,0,0);
   let width=1,height=1,area='bakery',yaw=.58,pitch=.40,armClearance=null;
-  const boxes=entries=>entries.map(({x,z,w,d,h})=>new THREE.Box3(
-    point(x-w,-.12,z-d),point(x+w,h,z+d)
+  const boxes=entries=>entries.map(({x,z,w,d,h,bottom=-.12})=>new THREE.Box3(
+    point(x-w,bottom,z-d),point(x+w,h,z+d)
   ));
   const bakeryObstacles=boxes([
-    ...furniture.map((item,i)=>({...item,h:[1.29,1.25,2.28,2.8,1.45,.9][i]})),
+    ...furniture.map((item,i)=>({...item,h:[1.29,1.98,2.28,2.8,1.45,.9][i]})),
     ...wall.filter((_,i)=>i%3===0).map(({x,z})=>({x,z,w:.30,d:.22,h:3.85}))
   ]);
   const villageCameraBoxes=boxes(villageObstacles);
 
   function view() {
     camera.aspect=width/height;
-    camera.fov=camera.aspect<.8?68:56;
+    camera.fov=camera.aspect<.8?72:56;
     camera.updateProjectionMatrix();
   }
 
   function follow(actor) {
     const x=Math.sin(yaw),z=Math.cos(yaw);
     const floor=actor.y-(actor.lift || 0);
-    const arm=area==='village'?5.50:5.05;
+    const arm=area==='village'?4.65:5.05;
     right.set(z,0,-x);
     focus.set(actor.x,floor+.92,actor.z);
     cameraAim.set(actor.x-x*1.16,floor+.99,actor.z-z*1.16);
@@ -530,7 +573,7 @@ export function createWorld(host) {
       armClearance=null;
       bakery.visible=next==='bakery';
       village.visible=!bakery.visible;
-      const sky=bakery.visible?'#f2d9c2':'#dfecd7';
+      const sky=bakery.visible?'#f4dcca':'#ebdfd5';
       renderer.setClearColor(sky);
       scene.fog.color.set(sky);
       const extent=bakery.visible?9:16;

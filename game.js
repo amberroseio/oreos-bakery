@@ -1,5 +1,5 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=world';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=world';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=anime';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=anime';
 import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
@@ -239,6 +239,7 @@ function show(label,title) {
   keys.clear();
   stopStick();
   actionPrompt.hidden=true;
+  panel.classList.remove('story-panel');
   $('panel-label').textContent=label;
   $('panel-title').textContent=title;
   body.replaceChildren();
@@ -258,15 +259,55 @@ function showControls() {
   choice('Back to the bakery',backToBakery,body,'primary');
 }
 
+const stories={
+  opening:{
+    label:'BEFORE OPENING', title:'Can we save the bakery?', art:'./story-opening.jpg',
+    alt:'Cookie kneels beside Oreo in the quiet bakery, holding the recipe book.',
+    speaker:'Cookie', line:'“The oven needs work, and the window’s cracked. If we sell enough treats to fix them, we can stay open. Oreo, want to try baking butter cookies with me?”'
+  },
+  magic:{
+    label:'PURRFECT BAKING', title:'Oreo discovers her superpower!', art:'./cover.jpg',
+    alt:'Cookie watches Oreo stir batter as golden sparks spiral around the bowl.',
+    speaker:'Cookie', line:'“Oreo, your paws are glowing! I’ve never seen batter come together like that. Can you teach me?”'
+  },
+  reopening:{
+    label:'BAKERY RESTORED', title:'The bakery is saved!', art:'./story-opening-day.jpg',
+    alt:'Cookie and Oreo stand beside a full pastry case in the reopened bakery.',
+    speaker:'Cookie', line:'“We did it, Oreo. The window’s fixed, the oven’s warm, and the doors are open. What should we bake next?”'
+  }
+};
+
+function showStories() {
+  show('NOTEBOOK','Story scenes');
+  const list=node('div','','choices');
+  body.append(list);
+  const available=[stories.opening];
+  if(state.power) available.push(stories.magic);
+  if(state.repaired.length===repairs.length) available.push(stories.reopening);
+  for(const story of available) choice(story.title,()=>cutscene(story,'Back to stories',showStories),list);
+}
+
+$('story').addEventListener('click',showStories);
+
+function cutscene({label,title,art,alt,speaker,line},buttonText,onContinue) {
+  show(label,title);
+  panel.classList.add('story-panel');
+  const still=node('img','','story-art');
+  still.src=art;
+  still.alt=alt;
+  const dialogue=node('div','','story-dialogue');
+  dialogue.append(node('span',speaker,'small'),node('p',line));
+  body.append(still,dialogue);
+  choice(buttonText,onContinue,dialogue,'primary');
+}
+
 function cookie() {
   if(!state.met) {
-    show('COOKIE','Can we save the bakery?');
-    portrait('Cookie','“The window is cracked, the oven needs work, and our sign is crooked. If we can sell enough treats to fix everything, we can stay open. Oreo, want to try my butter cookie recipe?”');
-    choice('Let’s bake',()=>{
+    cutscene(stories.opening,'Let’s bake',()=>{
       state.met=true;
       save();
       backToBakery();
-    },body,'primary');
+    });
     return;
   }
   if(state.power && !state.taught) {
@@ -395,16 +436,17 @@ function finishBatch(recipe, perfect) {
   state.stock.push({id:recipe.id,perfect});
   save();
   magicUntil=performance.now()+2700;
-  show(discovered?'PURRFECT BAKING':'BATCH COMPLETE',discovered?'Oreo discovers her superpower!':recipe.name+' are ready');
-  if(discovered) {
-    portrait('Oreo','Golden sparks leap from Oreo’s paws as she bakes. Purrfect Baking makes it easier to keep a steady whisking pace. Go show Cookie!');
-  } else {
-    copy(perfect?'A purrfect batch. Your treats are ready to sell with a 6-coin bonus.':'Your treats are ready to sell at the counter.');
-  }
-  choice('Back to the bakery',()=>{
+  const back=()=>{
     magicUntil=performance.now()+2700;
     backToBakery();
-  },body,'primary');
+  };
+  if(discovered) {
+    cutscene(stories.magic,'Back to the bakery',back);
+  } else {
+    show('BATCH COMPLETE',recipe.name+' are ready');
+    copy(perfect?'A purrfect batch. Your treats are ready to sell with a 6-coin bonus.':'Your treats are ready to sell at the counter.');
+    choice('Back to the bakery',back,body,'primary');
+  }
 }
 
 function sell() {
@@ -429,10 +471,7 @@ function finishRepair(repair) {
   state.repaired.push(repair.id);
   save();
   if(state.repaired.length===repairs.length) {
-    show('BAKERY RESTORED','The bakery is saved!');
-    copy('Morning light spills through the new window. Cookie puts a fresh cake in the display, the oven is warm, and the repaired sign is ready to welcome customers.');
-    portrait('Cookie','“We did it, Oreo. There’s room on the menu for whatever you want to bake next.”');
-    choice('Keep baking',backToBakery,body,'primary');
+    cutscene(stories.reopening,'Keep baking',backToBakery);
     return;
   }
   backToBakery();
@@ -715,7 +754,7 @@ try {
     prepareEffects();
     playing=true;
     document.body.classList.add('playing');
-    for(const control of [$('journal'),$('map'),quickSound,$('pause'),hopButton]) control.hidden=false;
+    for(const control of [$('journal'),$('map'),$('story'),quickSound,$('pause'),hopButton]) control.hidden=false;
     stick.hidden=false;
     $('intro').hidden=true;
     $('stations').hidden=false;

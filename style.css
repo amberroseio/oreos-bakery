@@ -178,3 +178,15 @@ body.playing{overflow:hidden}
 #goal-bearing{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#f2dcc7;color:#814661;font-weight:850;line-height:1}
 .playing .station.near{outline:2px solid #fff4da;outline-offset:2px}
 @media(min-width:381px) and (max-width:440px){.playing .brand{font-size:13px;white-space:nowrap}}
+
+dialog.story-panel{width:min(780px,calc(100% - 22px));padding:14px clamp(12px,3vw,22px) 18px;border:2px solid #f2c6cb;background:#fff1e5}
+.story-panel .panel-top{margin-bottom:1px}
+.story-panel h2{margin:0 0 10px;color:#67374f;font-size:clamp(25px,5.1vw,42px)}
+.story-art{width:100%;height:clamp(140px,43dvh,420px);object-fit:cover;object-position:center 46%;display:block;border:1px solid #bb8796;border-radius:13px;background:#dca9a5}
+.story-dialogue{position:relative;margin:-9px 11px 0;padding:12px 15px 9px;border:2px solid #e6b4c2;border-radius:14px;background:#fff6e9;box-shadow:0 4px 0 #dcaeb7}
+.story-dialogue .small{width:max-content;background:#ab6282;color:#fff7ec;border-radius:20px;padding:4px 9px}
+.story-dialogue p{font-size:clamp(.91rem,3.5vw,1.03rem);color:#583747;margin:8px 0 6px}
+.story-dialogue .primary{margin:3px 0}
+@media(prefers-reduced-motion:no-preference){.story-art{animation:story-enter .40s ease-out both}}
+@keyframes story-enter{from{opacity:.42;filter:saturate(.75)}to{opacity:1;filter:saturate(1)}}
+@media(max-width:490px){.story-art{height:clamp(145px,37dvh,265px)}.story-dialogue{margin:-6px 4px 0}.story-panel .close{flex:none}}

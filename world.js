@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { makeCat, shape } from './cats.js?v=characters';
-import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=characters';
+import { makeCat, shape } from './cats.js?v=movement';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=movement';
 import { noren } from './fabric.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -93,6 +93,17 @@ const oval = (p, c, x, y, z, w, h, d) => shape(p, ball, c, x, y, z, w, h, d);
 const drum = (p, c, x, y, z, w, h, d = w) => shape(p, cylinder, c, x, y, z, w, h, d);
 const point = (x, y, z) => new THREE.Vector3(x, y, z);
 
+const roomScale={x:1.29,z:1.27};
+const layout={
+  cookie:{x:-1.15,z:.17}, bake:{x:0,z:-.65}, sell:{x:1.55,z:-.58},
+  oven:{x:1.12,z:-1.06}, sign:{x:-1.25,z:.86}
+};
+function roomPoint(entry) {
+  const shift=layout[entry.id];
+  if(shift) return {...entry,x:entry.x+shift.x,z:entry.z+shift.z,mx:entry.mx+shift.x,mz:entry.mz+shift.z};
+  return {...entry,x:entry.x*roomScale.x,z:entry.z*roomScale.z,mx:entry.mx*roomScale.x,mz:entry.mz*roomScale.z};
+}
+
 export const stations = [
   { id:'cookie', name:'Cookie', x:-3.5, z:.0, mx:-3.7, my:3.35, mz:-.9 },
   { id:'bake', name:'Baking table', x:0, z:1.1, mx:0, my:2.08, mz:-.53 },
@@ -101,16 +112,26 @@ export const stations = [
   { id:'oven', name:'Oven', x:3.55, z:-2.13, mx:3.65, my:3, mz:-3.75 },
   { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 },
   { id:'outside', name:'Village lane', x:5.48, z:4.86, mx:5.8, my:.72, mz:5.05 }
-];
+].map(roomPoint);
 
 const furniture = [
-  { x:0, z:-.65, w:1.60, d:.92 },
-  { x:4.28, z:2.2, w:1.02, d:1.02 },
-  { x:3.6, z:-3.9, w:1.20, d:.76 },
-  { x:-3.7, z:-.9, w:.41, d:.38 },
-  { x:-4.95, z:3.28, w:.35, d:.55 },
-  { x:-5.85, z:-3.5, w:.39, d:.39 }
-];
+  { id:'bake', x:0, z:-.65, w:1.60, d:.92, h:1.29 },
+  { id:'sell', x:4.28, z:2.2, w:1.02, d:1.02, h:1.98 },
+  { id:'oven', x:3.6, z:-3.9, w:1.20, d:.76, h:2.28 },
+  { id:'cookie', x:-3.7, z:-.9, w:.41, d:.38, h:2.8 },
+  { id:'sign', x:-4.95, z:3.28, w:.35, d:.55, h:1.45 },
+  { x:-5.85, z:-3.5, w:.47, d:.47, h:.9 }
+].map(item=>layout[item.id] ? {...item,x:item.x+layout[item.id].x,z:item.z+layout[item.id].z}
+  : {...item,x:item.x*roomScale.x,z:item.z*roomScale.z});
+
+function roomGroup(parent,id) {
+  const group=new THREE.Group();
+  const shift=layout[id];
+  if(shift) group.position.set(shift.x,0,shift.z);
+  else group.scale.set(roomScale.x,1,roomScale.z);
+  parent.add(group);
+  return group;
+}
 
 const footprint=new THREE.Shape();
 footprint.moveTo(-6.80,3.95);
@@ -142,13 +163,14 @@ function behindCounterWall(x,z) {
 }
 
 export function walkable(x,z) {
-  const patio=((x-5.25)/2.8)**2+((z-4.72)/1.74)**2<1;
+  const localX=x/roomScale.x,localZ=z/roomScale.z;
+  const patio=((localX-5.25)/2.8)**2+((localZ-4.72)/1.74)**2<1;
   let inside=false;
   for(let i=0,j=boundary.length-1;i<boundary.length;j=i++) {
-    const a=boundary[i],b=boundary[j],y=-z*1.045;
-    if((a.y>y)!==(b.y>y) && x*1.045<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
+    const a=boundary[i],b=boundary[j],y=-localZ*1.045;
+    if((a.y>y)!==(b.y>y) && localX*1.045<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
   }
-  if(!patio && (!inside || behindCounterWall(x,z))) return false;
+  if(!patio && (!inside || behindCounterWall(localX,localZ))) return false;
   return furniture.every(item=>Math.abs(x-item.x)>item.w+.26 || Math.abs(z-item.z)>item.d+.26);
 }
 
@@ -311,7 +333,7 @@ function fabricRibbon(parent,x,y,z,angle) {
 
 function makeCookie(scene) {
   const person=new THREE.Group();
-  person.position.set(-3.7,0,-.9);
+  person.position.set(-3.7+layout.cookie.x,0,-.9+layout.cookie.z);
   person.rotation.y=.25;
   scene.add(person);
   const blue='#646eab',blueShade='#52598f',piping='#f1dcc0',skin='#f4c2b0';
@@ -396,26 +418,27 @@ function makeCookie(scene) {
 }
 
 function makeRoom(scene) {
-  curvedBakery(scene);
+  const architecture=roomGroup(scene);
+  curvedBakery(architecture);
 
   for(const x of [-5.77,-2.28,1.44,5.08]) {
-    box(scene,'#855961',x,1.99,-4.96,.14,3.69,.17);
+    box(architecture,'#855961',x,1.99,-4.96,.14,3.69,.17);
   }
-  box(scene,'#946570',.13,3.63,-4.83,6.5,.17,.19);
-  noren(scene,{x:.03,y:3.51,z:-4.39,width:2.10,height:.50,color:'#8d5479',marks:['','桜','']});
+  box(architecture,'#946570',.13,3.63,-4.83,6.5,.17,.19);
+  noren(architecture,{x:.03,y:3.51,z:-4.39,width:2.10,height:.50,color:'#8d5479',marks:['','桜','']});
   for(const [x,y,z] of [[-2.80,3.14,-2.19],[2.23,3.30,-2.58]]) {
-    line(scene,'#754b59',[point(x,y+.85,z),point(x,y+.33,z)],.028);
-    oval(scene,'#f6b993',x,y,z,.26,.33,.25);
+    line(architecture,'#754b59',[point(x,y+.85,z),point(x,y+.33,z)],.028);
+    oval(architecture,'#f6b993',x,y,z,.26,.33,.25);
     for(const offset of [-.18,-.09,0,.09,.18]) {
       const rib=.261*Math.sqrt(1-(offset/.33)**2);
-      drum(scene,'#d89183',x,y+offset,z,rib,.016,rib*.97);
+      drum(architecture,'#d89183',x,y+offset,z,rib,.016,rib*.97);
     }
-    drum(scene,'#8b5967',x,y+.30,z,.135,.051);
-    drum(scene,'#8b5967',x,y-.31,z,.119,.051);
+    drum(architecture,'#8b5967',x,y+.30,z,.135,.051);
+    drum(architecture,'#8b5967',x,y-.31,z,.119,.051);
   }
   const windowGroup = new THREE.Group();
   windowGroup.position.set(-3.94,2.53,-5.03);
-  scene.add(windowGroup);
+  architecture.add(windowGroup);
   box(windowGroup,darkWood,0,0,0,3.15,2.29,.18);
   const glass=[];
   for (const side of [-1,1]) for (const row of [-1,1]) {
@@ -432,39 +455,40 @@ function makeRoom(scene) {
     line(crack,'#6e7392',[point(.65,.44,.17),point(.65+dx*.45,.44+dy*.8,.17),point(.65+dx,.44+dy,.17)],.019);
   }
   for(const x of [-5.63,-2.26]) {
-    for(let i=0;i<5;i++) box(scene,i%2?'#e68e9c':'#f4aeb2',x+(i-2)*.125,2.58,-4.76+i%2*.075,.145,2.37,.14);
-    box(scene,cream,x,2.18,-4.658,.68,.10,.16);
+    for(let i=0;i<5;i++) box(architecture,i%2?'#e68e9c':'#f4aeb2',x+(i-2)*.125,2.58,-4.76+i%2*.075,.145,2.37,.14);
+    box(architecture,cream,x,2.18,-4.658,.68,.10,.16);
   }
 
   for(const y of [2.25,3.20]) {
-    box(scene,wood,-.02,y,-4.87,2.25,.125,.62);
+    box(architecture,wood,-.02,y,-4.87,2.25,.125,.62);
     for(let i=0;i<4;i++) {
       const x=-.8+i*.51;
-      drum(scene,['#edd6ab','#e9a4a7','#a7c6b7','#c5abc3'][i],x,y+.22,-4.78,.128,.36);
-      drum(scene,cream,x,y+.43,-4.78,.148,.074);
+      drum(architecture,['#edd6ab','#e9a4a7','#a7c6b7','#c5abc3'][i],x,y+.22,-4.78,.128,.36);
+      drum(architecture,cream,x,y+.43,-4.78,.148,.074);
     }
   }
-  plant(scene,-5.86,0,-3.5);
+  plant(architecture,-5.86,0,-3.5);
 
-  drum(scene,'#ad7281',0,.010,1.45,2.65,.017,1.39);
-  drum(scene,'#dc98a2',0,.022,1.45,2.50,.013,1.26);
+  drum(architecture,'#ad7281',0,.010,1.45,2.65,.017,1.39);
+  drum(architecture,'#dc98a2',0,.022,1.45,2.50,.013,1.26);
   for(let i=0;i<34;i++) {
     const angle=i*Math.PI*2/34;
-    const stitch=box(scene,'#f4c5bf',Math.cos(angle)*2.32,.032,1.45+Math.sin(angle)*1.07,.11,.008,.036);
+    const stitch=box(architecture,'#f4c5bf',Math.cos(angle)*2.32,.032,1.45+Math.sin(angle)*1.07,.11,.008,.036);
     stitch.rotation.y=-angle+.28;
     stitch.castShadow=false;
   }
-  table(scene,0,-.65,3.2,1.84,1.25,cream,'#a85f6d');
-  const bowl = shape(scene,bowlShape,'#8bb8ad',-.52,1.54,-.63,.43,.45,.43);
+  const workbench=roomGroup(scene,'bake');
+  table(workbench,0,-.65,3.2,1.84,1.25,cream,'#a85f6d');
+  const bowl = shape(workbench,bowlShape,'#8bb8ad',-.52,1.54,-.63,.43,.45,.43);
   bowl.material = bowl.material.clone();
   bowl.material.side=THREE.DoubleSide;
-  drum(scene,'#f6daa8',-.52,1.47,-.63,.35,.04);
-  box(scene,'#c38d68',-.13,1.72,-.69,.07,.73,.08).rotation.z=-.62;
-  cake(scene,.96,1.33,-.69);
-  for(let i=0;i<3;i++) oval(scene,'#eab886',.21+i*.13,1.37,-.04,.067,.072,.066);
+  drum(workbench,'#f6daa8',-.52,1.47,-.63,.35,.04);
+  box(workbench,'#c38d68',-.13,1.72,-.69,.07,.73,.08).rotation.z=-.62;
+  cake(workbench,.96,1.33,-.69);
+  for(let i=0;i<3;i++) oval(workbench,'#eab886',.21+i*.13,1.37,-.04,.067,.072,.066);
 
   const oven = new THREE.Group();
-  oven.position.set(3.62,0,-3.91);
+  oven.position.set(3.62+layout.oven.x,0,-3.91+layout.oven.z);
   scene.add(oven);
   box(oven,'#93a99e',0,1.12,0,2.4,2.24,1.5);
   box(oven,'#f4ddc4',0,2.29,0,2.52,.15,1.59);
@@ -477,13 +501,14 @@ function makeRoom(scene) {
   box(oven,'#d79a9b',0,2.70,-.32,.42,.74,.47);
   box(oven,'#edb0ad',0,3.07,-.32,1.55,.24,.89);
 
-  table(scene,4.28,2.2,2.05,2.03,1.08,cream,wood);
-  box(scene,'#bb7884',4.28,.60,2.98,1.94,.91,.23);
-  box(scene,'#df9faa',4.28,.61,3.106,1.65,.61,.045);
-  cake(scene,4.59,1.17,2.33,'#f3c9ac');
+  const counter=roomGroup(scene,'sell');
+  table(counter,4.28,2.2,2.05,2.03,1.08,cream,wood);
+  box(counter,'#bb7884',4.28,.60,2.98,1.94,.91,.23);
+  box(counter,'#df9faa',4.28,.61,3.106,1.65,.61,.045);
+  cake(counter,4.59,1.17,2.33,'#f3c9ac');
   for(let i=0;i<3;i++) {
-    drum(scene,'#f7e0c8',3.68,1.161,1.71+i*.43,.19,.06);
-    oval(scene,'#ab675e',3.68,1.23,1.71+i*.43,.13,.052,.136);
+    drum(counter,'#f7e0c8',3.68,1.161,1.71+i*.43,.19,.06);
+    oval(counter,'#ab675e',3.68,1.23,1.71+i*.43,.13,.052,.136);
   }
   const caseGlass=new THREE.MeshBasicMaterial({
     color:'#d3f2f0',transparent:true,opacity:.15,depthWrite:false
@@ -497,20 +522,21 @@ function makeRoom(scene) {
     const pane=new THREE.Mesh(cube,caseGlass);
     pane.position.set(x,y,z);
     pane.scale.set(w,h,d);
-    scene.add(pane);
+    counter.add(pane);
   }
   for(const x of [3.29,5.27]) for(const z of [1.24,3.177]) {
-    box(scene,'#936173',x,1.55,z,.050,.81,.050);
+    box(counter,'#936173',x,1.55,z,.050,.81,.050);
   }
-  box(scene,'#a97681',4.28,1.95,3.177,2.03,.050,.050);
-  box(scene,'#b47d88',4.28,1.95,1.24,2.03,.050,.050);
-  line(scene,'#fff1e6',[point(3.62,1.49,3.20),point(3.78,1.68,3.20),point(3.94,1.86,3.20)],.009);
-  box(scene,'#af7473',-4.95,.67,3.28,.13,1.35,.17);
-  box(scene,'#b47875',-4.95,.14,3.28,.70,.13,1.10);
+  box(counter,'#a97681',4.28,1.95,3.177,2.03,.050,.050);
+  box(counter,'#b47d88',4.28,1.95,1.24,2.03,.050,.050);
+  line(counter,'#fff1e6',[point(3.62,1.49,3.20),point(3.78,1.68,3.20),point(3.94,1.86,3.20)],.009);
+  const shopSign=roomGroup(scene,'sign');
+  box(shopSign,'#af7473',-4.95,.67,3.28,.13,1.35,.17);
+  box(shopSign,'#b47875',-4.95,.14,3.28,.70,.13,1.10);
   const sign = new THREE.Group();
   sign.position.set(-4.95,1.10,3.28);
   sign.rotation.z=-.24;
-  scene.add(sign);
+  shopSign.add(sign);
   box(sign,'#854d5c',0,0,0,1.16,.64,.20);
   const signFace=box(sign,'#dfb2a7',0,0,.115,1.02,.51,.07);
   drum(sign,'#b57a68',-.24,.01,.166,.085,.055).rotation.x=Math.PI/2;
@@ -552,7 +578,7 @@ export function createWorld(host) {
   sun.position.set(-5,10,4);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
-  Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:1,far:28});
+  Object.assign(sun.shadow.camera,{left:-12,right:12,top:11,bottom:-11,near:1,far:28});
   sun.shadow.normalBias=.028;
   scene.add(sun);
   const camera=new THREE.PerspectiveCamera(58,1,.09,68);
@@ -560,13 +586,15 @@ export function createWorld(host) {
   scene.add(bakery);
   const repair=makeRoom(bakery);
   const cookieHead=makeCookie(bakery);
+  const entry=roomGroup(bakery);
   for(const x of [4.69,6.58]) {
-    box(bakery,'#885966',x,1.41,5.54,.13,2.82,.15);
-    box(bakery,'#c7978b',x,.14,5.54,.32,.27,.30);
+    box(entry,'#885966',x,1.41,5.54,.13,2.82,.15);
+    box(entry,'#c7978b',x,.14,5.54,.32,.27,.30);
   }
-  noren(bakery,{x:5.635,y:2.85,z:5.54,width:2.07,height:.56,color:'#8f506d',marks:['','桜','']});
+  noren(entry,{x:5.635,y:2.85,z:5.54,width:2.07,height:.56,color:'#8f506d',marks:['','桜','']});
   const garden=new THREE.Group();
   bakery.add(garden);
+  garden.scale.set(roomScale.x,1,roomScale.z);
   makeGardenBackdrop(garden);
   const village=new THREE.Group();
   scene.add(village);
@@ -587,26 +615,26 @@ export function createWorld(host) {
   const cameraAim=point(0,0,0),desired=point(0,0,0),focus=point(0,0,0);
   const cameraRay=new THREE.Ray();
   const obstruction=point(0,0,0);
-  let width=1,height=1,area='bakery',yaw=.58,pitch=.40,armClearance=null;
+  let width=1,height=1,area='bakery',yaw=.70,pitch=.46,armClearance=null;
   const boxes=entries=>entries.map(({x,z,w,d,h,bottom=-.12})=>new THREE.Box3(
     point(x-w,bottom,z-d),point(x+w,h,z+d)
   ));
   const bakeryObstacles=boxes([
-    ...furniture.map((item,i)=>({...item,h:[1.29,1.98,2.28,2.8,1.45,.9][i]})),
-    ...wall.filter((_,i)=>i%3===0).map(({x,z})=>({x,z,w:.30,d:.22,h:3.85}))
+    ...furniture,
+    ...wall.filter((_,i)=>i%3===0).map(({x,z})=>({x:x*roomScale.x,z:z*roomScale.z,w:.38,d:.28,h:3.85}))
   ]);
   const villageCameraBoxes=boxes(villageObstacles);
 
   function view() {
     camera.aspect=width/height;
-    camera.fov=camera.aspect<.8?72:56;
+    camera.fov=area==='bakery'?(camera.aspect<.8?78:64):(camera.aspect<.8?72:56);
     camera.updateProjectionMatrix();
   }
 
   function follow(actor) {
     const x=Math.sin(yaw),z=Math.cos(yaw);
     const floor=actor.y-(actor.lift || 0);
-    const arm=area==='village'?4.65:5.05;
+    const arm=area==='village'?4.65:5.70;
     right.set(z,0,-x);
     focus.set(actor.x,floor+.92,actor.z);
     cameraAim.set(actor.x-x*1.16,floor+.99,actor.z-z*1.16);
@@ -647,14 +675,14 @@ export function createWorld(host) {
     setArea(next,actor) {
       area=next;
       yaw=next==='bakery'?.78:-1.39;
-      pitch=.40;
+      pitch=next==='bakery'?.46:.40;
       armClearance=null;
       bakery.visible=next==='bakery';
       village.visible=!bakery.visible;
       const sky=bakery.visible?'#f4dcca':'#ebdfd5';
       renderer.setClearColor(sky);
       scene.fog.color.set(sky);
-      const extent=bakery.visible?9:16;
+      const extent=bakery.visible?12:16;
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
       sun.shadow.camera.updateProjectionMatrix();
       cat.root.traverse(mesh=>{ if(mesh.isSkinnedMesh && mesh.material!==outlines) mesh.castShadow=bakery.visible; });

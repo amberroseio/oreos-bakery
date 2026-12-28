@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { catSurface, headPivot, joints } from './cat-mesh.js?v=cat';
 import { noise } from './noise.js';
+import { sampleStep } from './cat-motion.js';
 
 const sphere = new THREE.SphereGeometry(1, 28, 20);
 const materials = new Map();
@@ -166,6 +167,33 @@ function whiskers(head, color) {
   head.add(new THREE.LineSegments(geo, fineFuzz));
 }
 
+function pawSolver() {
+  const target=new THREE.Vector3(),axis=new THREE.Vector3(),bend=new THREE.Vector3();
+  const elbow=new THREE.Vector3(),segment=new THREE.Vector3(),xAxis=new THREE.Vector3(1,0,0);
+  const inverse=new THREE.Quaternion(),level=new THREE.Quaternion();
+  return (leg,spine,body,travel,lift,flex)=>{
+    const {hip,knee,paw,rest,upper,lower,upperLength,lowerLength,hind}=leg;
+    target.copy(rest);
+    target.y+=lift-body.position.y/body.scale.y;
+    target.z+=travel;
+    inverse.copy(spine.quaternion).invert();
+    target.sub(spine.position).applyQuaternion(inverse).sub(hip.position);
+    const distance=THREE.MathUtils.clamp(target.length(),.12,upperLength+lowerLength-.001);
+    axis.copy(target).normalize();
+    bend.set(0,0,hind?-1:1).addScaledVector(axis,-axis.z*(hind?-1:1)).normalize();
+    const projection=(upperLength**2-lowerLength**2+distance**2)/(2*distance);
+    const height=Math.sqrt(Math.max(0,upperLength**2-projection**2));
+    elbow.copy(axis).multiplyScalar(projection).addScaledVector(bend,height);
+    segment.copy(elbow).normalize();
+    hip.quaternion.setFromUnitVectors(upper,segment);
+    inverse.copy(hip.quaternion).invert();
+    segment.copy(axis).multiplyScalar(distance).sub(elbow).applyQuaternion(inverse).normalize();
+    knee.quaternion.setFromUnitVectors(lower,segment);
+    level.setFromAxisAngle(xAxis,flex);
+    paw.quaternion.copy(spine.quaternion).multiply(hip.quaternion).multiply(knee.quaternion).invert().multiply(level);
+  };
+}
+
 export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, santa = false, eyes = '#b9a66b', spotted = false }) {
   const root = new THREE.Group(), body = new THREE.Group();
   const main = new THREE.Color(coat), light = new THREE.Color(bib);
@@ -246,7 +274,13 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
     hip.add(knee);
     knee.add(paw);
     skeleton.push(hip, knee, paw);
-    return { hip, knee, paw, hind: j.hind, x: j.x };
+    return {
+      hip,knee,paw,hind:j.hind,
+      rest:hip.position.clone().add(knee.position).add(paw.position),
+      upper:knee.position.clone().normalize(),lower:paw.position.clone().normalize(),
+      upperLength:knee.position.length(),lowerLength:paw.position.length(),
+      offset:(j.x>0?.5:0)+(j.hind?0:.25)
+    };
   });
   mesh.bind(new THREE.Skeleton(skeleton));
   if(spotted) head.scale.set(1.15,1.23,1.04);
@@ -299,29 +333,45 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
   whiskers(head, new THREE.Color(tuxedo ? '#dedde0' : '#ded0bc'));
   if (santa) makeSantaHat(head, light);
 
+  const solvePaw=pawSolver();
+  const spinePivot=vector(0,.60,.06);
+  let walkBlend=0,previousTime=0;
+
   return {
     root,
-    pose(actor, time, moving, reduced) {
-      root.position.set(actor.x, actor.y, actor.z);
-      shadow.position.y=.023-(actor.lift || 0);
-      root.rotation.y = actor.facing;
+    pose(actor,time,moving,reduced) {
+      root.position.set(actor.x,actor.y,actor.z);
+      shadow.position.y=.023-(actor.lift || 0)/root.scale.y;
+      root.rotation.y=actor.facing;
+      const dt=Math.min(.10,Math.max(0,time-previousTime));
+      previousTime=time;
       const blink=reduced?0:Math.max(0,1-Math.abs(time%5.4-4.92)/.115);
       for(const eye of eyesToBlink) eye.scale.y=(kitten?1.20:1)*(1-.91*blink);
-      const beat = (actor.steps || 0) * 7.4;
-      const running = actor.running;
-      for (const { hip, knee, paw, hind, x } of legs) {
-        const offset = hind ? (x > 0 ? .37 : .86) : (x < 0 ? .14 : .62);
-        const swing = Math.sin(beat + offset * Math.PI * 2);
-        hip.rotation.x = moving ? swing * (running ? .72 : .48) : 0;
-        knee.rotation.x = (hind ? -.16 : .035) + (moving ? Math.max(0, swing) * .57 : 0);
-        paw.rotation.x = moving ? -hip.rotation.x * .57 - knee.rotation.x * .62 : 0;
+
+      const hop=actor.hop;
+      const stride=.85;
+      const cycle=(actor.steps || 0)/stride;
+      walkBlend=THREE.MathUtils.lerp(walkBlend,moving && !hop?1:0,1-Math.exp(-dt*17));
+      const beat=cycle*Math.PI*2;
+      const gather=hop?.gather || 0,flight=hop?.flight || 0,land=hop?.land || 0;
+      const balance=reduced?.55:1;
+      body.position.y=-.062*walkBlend+.010*Math.cos(beat*2)*walkBlend
+        +(-.117*gather+.018*flight-.070*land)*balance;
+      spine.rotation.set(((-.05*gather+(.11-.23*(hop?.air || 0))*flight-.10*land)+
+        .011*Math.sin(beat*2)*walkBlend)*balance,0,.026*Math.sin(beat)*walkBlend*balance);
+      spine.position.copy(spinePivot).applyQuaternion(spine.quaternion).negate().add(spinePivot);
+      for(const leg of legs) {
+        const step=sampleStep(cycle,leg.offset,stride,root.scale.x,leg.hind);
+        const travel=hop?((leg.hind?.065:-.095)*flight-(leg.hind?.018:.048)*land):step.travel*walkBlend;
+        const lift=hop?flight*(leg.hind?.17:.112):step.lift*walkBlend*balance;
+        const flex=hop?flight*(leg.hind?-.38:.35):step.flex*walkBlend;
+        solvePaw(leg,spine,body,travel,lift,flex);
       }
-      body.position.y = moving && !reduced ? Math.abs(Math.sin(beat)) * (running ? .070 : .039) : Math.sin(time * 2.1) * .007;
-      tailBase.rotation.y = .29 + Math.sin(time * 1.2) * .13;
-      tailBase.rotation.z = Math.sin(time * (moving ? 3.9 : 1.4) - .50) * (reduced ? .09 : .23);
-      tailBase.rotation.x = moving ? .23 : .02 + Math.sin(time * 1.6) * .10;
-      head.rotation.x = actor.sniff ? .35 : Math.sin(time * 1.68) * .032;
-      head.rotation.y = moving ? Math.sin(beat * .48) * .027 : Math.sin(time * 1.04) * .18;
+      tailBase.rotation.y=.25+Math.sin(time*1.45+beat*.22)*(.12+.15*walkBlend)*balance;
+      tailBase.rotation.z=(.11*Math.sin(time*1.55)+.13*Math.sin(beat-.62)*walkBlend)*balance;
+      tailBase.rotation.x=(.05+.13*walkBlend+.28*flight+.10*land)*balance;
+      head.rotation.x=actor.sniff?.35:(Math.sin(time*1.68)*.021-.053*gather+.09*flight+.075*land)*balance;
+      head.rotation.y=(.055*Math.sin(time*1.04)*(1-walkBlend)+.025*Math.sin(beat)*walkBlend)*balance;
     }
   };
 }

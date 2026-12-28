@@ -1,8 +1,9 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=characters';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=characters';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=movement';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=movement';
 import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
+import { hopDuration, sampleHop } from './cat-motion.js';
 
 const recipes = [
   {id:'cookies', name:'Butter cookies', icon:'🍪', price:24, heat:170, order:['Butter','Sugar','Flour']},
@@ -20,7 +21,7 @@ const panel = $('panel');
 const body = $('panel-body');
 const keys = new Set();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const actor = {x:0, y:0, z:3.33, facing:.58, steps:0, moving:false};
+const actor = {x:0, y:0, z:3.95, facing:.70, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
 const soundButton=$('sound');
@@ -91,12 +92,12 @@ try {
 let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
 let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
 let goalStation=null;
-const hopDuration=.43;
-let hopTime=hopDuration;
+let hopTime=hopDuration, hopFacing=0,hopForward=0;
 
 function hop() {
   if(!playing || panel.open || hopTime<hopDuration) return;
   hopTime=0;
+  hopFacing=actor.facing;
   hopButton.setAttribute('aria-disabled','true');
 }
 
@@ -125,13 +126,17 @@ actionPrompt.addEventListener('click',()=>{
 function setArea(next) {
   area=next;
   hopTime=hopDuration;
+  hopForward=0;
+  actor.hop=null;
+  actor.lift=0;
   hopButton.removeAttribute('aria-disabled');
   const outside=next==='village';
   stations=outside?villageStations:bakeryStations;
   walkable=outside?villageWalkable:bakeryWalkable;
   route=[];
   destination=null;
-  Object.assign(actor,outside?{x:-6.57,y:0,z:4.03,facing:-1.39}:{x:5.48,y:0,z:4.86,facing:.78});
+  const exit=bakeryStations.find(station=>station.id==='outside');
+  Object.assign(actor,outside?{x:-6.57,y:0,z:4.03,facing:-1.39}:{x:exit.x,y:0,z:exit.z,facing:.78});
   $('area-name').textContent=outside?'Sakura village':'The bakery';
   $('map').setAttribute('aria-label',outside?'Village map':'Places');
   $('map').querySelector('.tool-label').textContent=outside?'Village map':'Places';
@@ -542,7 +547,7 @@ function clearBetween(a,b) {
 function pathTo(start,end) {
   if(clearBetween(start,end)) return [end];
   const spacing=.38;
-  const [size,rows]=area==='village'?[72,55]:[46,37];
+  const [size,rows]=area==='village'?[72,55]:[58,44];
   const offsetX=(size-1)/2,offsetZ=(rows-1)/2;
   const point=(x,z)=>({x:(x-offsetX)*spacing,z:(z-offsetZ)*spacing});
   const from=[Math.round(start.x/spacing+offsetX),Math.round(start.z/spacing+offsetZ)];
@@ -631,14 +636,20 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>{ keys.clear(); stopStick(); });
 
-function moveBy(dx,dz) {
+function moveBy(dx,dz,dt) {
   const x=actor.x,z=actor.z;
   if(walkable(x+dx,z)) actor.x+=dx;
   if(walkable(actor.x,z+dz)) actor.z+=dz;
   const traveled=Math.hypot(actor.x-x,actor.z-z);
   actor.moving=traveled>.0001;
   actor.steps+=traveled;
-  if(actor.moving) actor.facing=Math.atan2(-dx,-dz);
+  if(actor.moving) turnToward(actor.x-x,actor.z-z,dt);
+}
+
+function turnToward(dx,dz,dt) {
+  const facing=Math.atan2(-dx,-dz);
+  const delta=facing-actor.facing;
+  actor.facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*21));
 }
 
 function updateActor(dt) {
@@ -647,30 +658,35 @@ function updateActor(dt) {
   const pressed=(first,second)=>Number(keys.has(first)||keys.has(second));
   const x=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+touchMove.x;
   const z=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')+touchMove.z;
+  const gather=actor.hop?.gather || 0;
+  const pace=1-.55*gather;
   if(x || z) {
     route=[];
     destination=null;
     const {x:right,z:back}=world.right;
-    const speed=(pressed('ShiftLeft','ShiftRight')?5.7:3.6)*dt/Math.max(1,Math.hypot(x,z));
-    moveBy((right*x-back*z)*speed,(back*x+right*z)*speed);
+    const speed=(pressed('ShiftLeft','ShiftRight')?4.55:2.85)*pace*dt/Math.max(1,Math.hypot(x,z));
+    moveBy((right*x-back*z)*speed,(back*x+right*z)*speed,dt);
     return;
   }
   const point=route[0];
-  if(!point) return;
+  if(!point) {
+    if(hopForward) moveBy(-Math.sin(hopFacing)*hopForward,-Math.cos(hopFacing)*hopForward,dt);
+    return;
+  }
   const remaining=distance(actor,point);
-  const speed=(area==='village'?5.7:4.2)*dt;
-  if(remaining<=speed || remaining<.001) {
-    actor.x=point.x;
-    actor.z=point.z;
-    route.shift();
-    if(!route.length && destination) interact(destination);
-  } else {
-    const dx=(point.x-actor.x)*speed/remaining,dz=(point.z-actor.z)*speed/remaining;
+  const speed=(area==='village'?4.45:3.52)*pace*dt;
+  if(remaining>.001) {
+    const traveled=Math.min(remaining,speed);
+    const dx=(point.x-actor.x)*traveled/remaining,dz=(point.z-actor.z)*traveled/remaining;
     actor.x+=dx;
     actor.z+=dz;
-    actor.facing=Math.atan2(-dx,-dz);
-    actor.steps+=speed;
-    actor.moving=true;
+    actor.steps+=traveled;
+    actor.moving=traveled>.0001;
+    if(actor.moving) turnToward(dx,dz,dt);
+  }
+  if(remaining<=speed || remaining<.001) {
+    route.shift();
+    if(!route.length && destination) interact(destination);
   }
 }
 
@@ -678,12 +694,18 @@ function frame(now) {
   const dt=Math.min(.12,(now-last)/1000);
   last=now;
   if(playing && !panel.open) {
-    updateActor(dt);
     if(hopTime<hopDuration) {
+      const previous=actor.hop?.air || 0;
       hopTime=Math.min(hopDuration,hopTime+dt);
-      if(hopTime===hopDuration) hopButton.removeAttribute('aria-disabled');
-    }
-    actor.lift=hopTime<hopDuration ? Math.sin(Math.PI*hopTime/hopDuration)*(reduced.matches?.23:.57) : 0;
+      actor.hop=sampleHop(hopTime/hopDuration,reduced.matches?.29:.55);
+      hopForward=(actor.hop.air-previous)*(reduced.matches?.50:.82);
+      if(hopTime===hopDuration) {
+        hopButton.removeAttribute('aria-disabled');
+        actor.hop=null;
+      }
+    } else hopForward=0;
+    actor.lift=actor.hop?.lift || 0;
+    updateActor(dt);
     actor.y=(area==='village'?villageFloor(actor.x,actor.z):0)+actor.lift;
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
     const near=destination ? null : getNear();

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { catSurface, headPivot, joints } from './cat-mesh.js?v=2';
+import { catSurface, headPivot, joints } from './cat-mesh.js?v=cat';
 import { noise } from './noise.js';
 
 const sphere = new THREE.SphereGeometry(1, 28, 20);
@@ -52,7 +52,7 @@ function paint(geometry, coloring) {
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
     coloring(color, x, y, z);
-    color.multiplyScalar(.84 + noise(x * 34 + y * 11, z * 36 - y * 14) * .24);
+    color.multiplyScalar(.94 + noise(x * 34 + y * 11, z * 36 - y * 14) * .11);
     colors.push(color.r, color.g, color.b);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -81,11 +81,11 @@ function ball(parent, x, y, z, sx, sy, sz, coloring, deformation) {
 
 function earGeometry(side) {
   const outline = new THREE.Shape();
-  outline.moveTo(-.094, 0);
-  outline.quadraticCurveTo(-.090, .12, -.034, .22);
-  outline.quadraticCurveTo(.01, .31, .034, .307);
-  outline.quadraticCurveTo(.086, .275, .099, .172);
-  outline.quadraticCurveTo(.135, .065, .106, 0);
+  outline.moveTo(-.112, 0);
+  outline.quadraticCurveTo(-.104,.099,-.047,.184);
+  outline.quadraticCurveTo(-.016,.245,.025,.251);
+  outline.quadraticCurveTo(.050,.244,.076,.175);
+  outline.quadraticCurveTo(.110,.090,.121,.004);
   outline.closePath();
   const mesh = new THREE.ExtrudeGeometry(outline, { depth: .016, bevelThickness: .035, bevelSize: .021, bevelSegments: 3, steps: 1, curveSegments: 12 });
   if (side < 0) mesh.rotateY(Math.PI);
@@ -102,15 +102,15 @@ function glossy(group, x, y, z, sx, sy, sz, material) {
 
 function catEye(head, side, color, kitten) {
   const eye = new THREE.Group();
-  eye.position.set(side * .144, .032, -.222);
+  eye.position.set(side * .149, .038, -.194);
   eye.rotation.y = -side * .35;
-  eye.rotation.z = side * .14;
-  const size = kitten ? 1.12 : 1;
+  eye.rotation.z = side * .20;
+  const size = kitten ? 1.20 : 1;
   eye.scale.setScalar(size);
   head.add(eye);
-  glossy(eye, 0, 0, .001, .069, .053, .035, eyeBlack);
+  glossy(eye, 0, 0, .001, .073, .058, .028, eyeBlack);
   const irisColor = new THREE.Color(color);
-  const iris = shell(eye, sphere.clone().scale(.051, .047, .025).translate(0, 0, -.021), (tint, x, y, z) => {
+  const iris = shell(eye, sphere.clone().scale(.053, .049, .021).translate(0, 0, -.017), (tint, x, y, z) => {
     const angle = Math.atan2(y, x), radius = Math.hypot(x, y);
     const filament = .86 + .25 * Math.sin(angle * 31 + radius * 145) + .12 * Math.cos(angle * 54);
     tint.copy(irisColor).multiplyScalar(filament * (radius > .039 ? .73 : 1.16));
@@ -118,8 +118,9 @@ function catEye(head, side, color, kitten) {
   iris.material = iris.material.clone();
   iris.material.bumpMap = null;
   iris.material.roughness = .29;
-  glossy(eye, 0, -.001, -.044, kitten ? .025 : .013, .039, .0065, darkPupil);
-  glossy(eye, -.015, .018, -.046, .009, .006, .0034, brightGlint);
+  glossy(eye, 0, -.001, -.044, kitten ? .025 : .013, .040, .0065, darkPupil);
+  glossy(eye,-.019,.023,-.048,.013,.012,.005,brightGlint);
+  glossy(eye,.020,-.016,-.046,.006,.005,.003,brightGlint);
   return eye;
 }
 
@@ -148,7 +149,7 @@ function whiskers(head, color) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 9; i++) {
       const x = side * (.052 + i % 3 * .017), y = -.099 - Math.floor(i / 3) * .022;
-      const root = vector(x, y, -.306 + Math.abs(x) * .13);
+      const root = vector(x, y, -.241 + Math.abs(x) * .12);
       const tip = vector(side * (.27 + noise(i, 3) * .12), y + (i - 4) * .010, -.25 + noise(i, 1) * .085);
       const middle = root.clone().lerp(tip, .55);
       middle.y += .022;
@@ -173,6 +174,7 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
   const ink = new THREE.Color('#2d2533');
   const spots = [[.17, .69, .16, .084], [-.14, .73, .33, .070], [.11, .73, .42, .068], [-.17, .64, -.05, .057]];
   root.add(body);
+  if(spotted) body.scale.y=.89;
   root.scale.setScalar(size * 1.12);
   scene.add(root);
 
@@ -186,10 +188,10 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
   tailBase.position.set(0, .63, .64);
   body.add(tailBase);
   const tailCurve = new THREE.CatmullRomCurve3([
-    vector(0, 0, 0), vector(0, .15, .19), vector(.028, .40, .36),
-    vector(.095, .66, .38), vector(.19, .77, .27), vector(.26, .72, .20)
+    vector(0, 0, 0), vector(0,.15,.18), vector(.044,.37,.36),
+    vector(.13,.60,.35), vector(.24,.70,.23), vector(.33,.67,.13)
   ]);
-  const tail = new THREE.TubeGeometry(tailCurve, 29, .060, 12);
+  const tail = new THREE.TubeGeometry(tailCurve, 29, spotted?.088:.060, 12);
   const tailPoints = tail.attributes.position;
   for (let i = 0; i < tailPoints.count; i++) {
     const t = Math.floor(i / 13) / 29;
@@ -247,17 +249,19 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
     return { hip, knee, paw, hind: j.hind, x: j.x };
   });
   mesh.bind(new THREE.Skeleton(skeleton));
-  if (kitten) head.scale.setScalar(1.10);
+  if(spotted) head.scale.set(1.15,1.23,1.04);
+  else if (kitten) head.scale.setScalar(1.10);
+  const eyesToBlink=[];
 
   for (const side of [-1, 1]) {
     const ear = new THREE.Group();
-    ear.position.set(side * .155, .145, .025);
+    ear.position.set(side * .167, .165, .018);
     ear.rotation.z = -side * .28;
     ear.rotation.x = -.27;
     ear.rotation.y = side * .15;
     head.add(ear);
     const tip = (color, y) => {
-      if (spotted && side === -1) color.lerp(ink, THREE.MathUtils.smoothstep(y, .205, .247));
+      if (spotted && side === -1) color.lerp(ink, THREE.MathUtils.smoothstep(y,.166,.224));
     };
     shell(ear, earGeometry(side), (color, x, y) => {
       color.copy(main).lerp(markings, stripe ? .33 : 0);
@@ -265,16 +269,33 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
     });
     const inner = earGeometry(side).scale(.60, .77, .30).translate(0, .036, -.038);
     shell(ear, inner, (color, x, y, z) => {
-      color.set(tuxedo ? '#7f6166' : '#a17b70');
+      color.set(spotted?'#dd9398':tuxedo?'#7f6166':'#a17b70');
       color.lerp(light, Math.max(0, (.14 - y) * 1.6));
       tip(color, y);
     });
-    catEye(head, side, eyes, kitten);
+    eyesToBlink.push(catEye(head, side, eyes, kitten));
   }
-  const nose = ball(head, 0, -.064, -.325, .050, .028, .023,
-    color => color.set(tuxedo ? '#b77d7b' : '#795654'), (x, y, z) => [x * (1 + (y + .07) * 8), y, z]);
-  nose.material = nose.material.clone();
-  nose.material.roughness = .44;
+  const nose = ball(head,0,-.062,-.278,.030,.018,.012,
+    color=>color.set(spotted?'#d58187':'#795654'),(x,y,z)=>[x*(1+(y+.064)*10),y,z]);
+  nose.material=nose.material.clone();
+  nose.material.roughness=.44;
+  if(spotted) {
+    for(const side of [-1,1]) {
+      const tuft=new THREE.Shape();
+      tuft.moveTo(side*.175,-.085);
+      tuft.quadraticCurveTo(side*.224,-.104,side*.258,-.144);
+      tuft.quadraticCurveTo(side*.232,-.147,side*.216,-.140);
+      tuft.quadraticCurveTo(side*.240,-.162,side*.236,-.181);
+      tuft.quadraticCurveTo(side*.193,-.166,side*.170,-.142);
+      const fluff=new THREE.ExtrudeGeometry(tuft,{
+        depth:.043,bevelEnabled:true,bevelSize:.015,bevelThickness:.014,bevelSegments:2
+      });
+      shape(head,fluff,'#fff3e2',0,0,-.152,1,1,1);
+      const smile=new THREE.QuadraticBezierCurve3(vector(0,-.079,-.280),vector(side*.025,-.119,-.282),vector(side*.066,-.104,-.276));
+      const curve=new THREE.TubeGeometry(smile,10,.0045,5);
+      shape(head,curve,'#87535f',0,0,0,1,1,1);
+    }
+  }
   whiskers(head, new THREE.Color(tuxedo ? '#dedde0' : '#ded0bc'));
   if (santa) makeSantaHat(head, light);
 
@@ -284,6 +305,8 @@ export function makeCat(scene, { coat, bib, stripe, size = 1, tuxedo = false, sa
       root.position.set(actor.x, actor.y, actor.z);
       shadow.position.y=.023-(actor.lift || 0);
       root.rotation.y = actor.facing;
+      const blink=reduced?0:Math.max(0,1-Math.abs(time%5.4-4.92)/.115);
+      for(const eye of eyesToBlink) eye.scale.y=(kitten?1.20:1)*(1-.91*blink);
       const beat = (actor.steps || 0) * 7.4;
       const running = actor.running;
       for (const { hip, knee, paw, hind, x } of legs) {

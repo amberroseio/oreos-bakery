@@ -1,5 +1,5 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=anime';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=anime';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=characters';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=characters';
 import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';

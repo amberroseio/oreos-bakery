@@ -16,12 +16,12 @@ ellipsoid(0, 0, .58, -.14, .222, .226, .427, -.052);
 ellipsoid(0, 0, .593, .174, .199, .178, .372, .061);
 ellipsoid(0, 0, .576, .409, .217, .199, .247, .03);
 ellipsoid(0, 0, .620, -.315, .187, .257, .242, -.29);
-ellipsoid(1, 0, .747, -.443, .169, .229, .175, -.145);
-ellipsoid(1, 0, .879, -.506, .233, .193, .218, -.02);
-ellipsoid(1, 0, .788, -.590, .196, .119, .150);
-ellipsoid(1, 0, .777, -.692, .137, .075, .099);
-ellipsoid(1, 0, .797, -.716, .064, .064, .079);
-ellipsoid(1, 0, .735, -.664, .111, .052, .094);
+ellipsoid(1, 0, .755, -.449, .189, .198, .171, -.14);
+ellipsoid(1, 0, .884, -.512, .253, .217, .212, -.022);
+ellipsoid(1, 0, .800, -.581, .230, .134, .139);
+ellipsoid(1, -.085, .783, -.625, .125, .084, .089);
+ellipsoid(1, .085, .783, -.625, .125, .084, .089);
+ellipsoid(1, 0, .742, -.644, .145, .066, .083);
 ellipsoid(0, 0, .615, .606, .096, .102, .095);
 
 for (const [i, j] of joints.entries()) {
@@ -33,7 +33,7 @@ for (const [i, j] of joints.entries()) {
   ellipsoid(index, j.x, kneeY + .046, kneeZ, .056, .112, .071, j.hind ? .22 : 0);
   ellipsoid(index + 1, j.x, kneeY - .094, kneeZ + j.pawZ * .42, .045, .132, .053, j.pawZ * 3.5);
   ellipsoid(index + 1, j.x, pawY + .047, pawZ, .040, .089, .05, -.02);
-  ellipsoid(index + 2, j.x, pawY - .006, pawZ - .047, .058, .045, .086, .09);
+  ellipsoid(index + 2, j.x, pawY - .006, pawZ - .047, .064, .049, .079, .09);
 }
 
 function partDistance({ x, y, z, sx, sy, sz, slope }, px, py, pz) {
@@ -56,7 +56,7 @@ const edges = [[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7]
 let template;
 
 function createSurface() {
-  const origin = [-.386, -.074, -.878], size = [26, 42, 56], step = .031;
+  const origin = [-.384, -.074, -.865], size = [30, 47, 63], step = .027;
   const [nx, ny, nz] = size;
   const index = (x, y, z) => (z * ny + y) * nx + x;
   const fieldValues = new Float32Array(nx * ny * nz);

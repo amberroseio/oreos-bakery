@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { shape } from './cats.js?v=hop';
+import { shape } from './cats.js?v=characters';
 import { noren } from './fabric.js';
 
 export const villageStations = [

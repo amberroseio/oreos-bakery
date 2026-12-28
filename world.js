@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { makeCat, shape } from './cats.js?v=hop';
-import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=anime';
+import { makeCat, shape } from './cats.js?v=characters';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=characters';
 import { noren } from './fabric.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -16,7 +16,7 @@ const outlines = new THREE.MeshBasicMaterial({ color:'#503546', side:THREE.BackS
 outlines.onBeforeCompile = shader => {
   shader.vertexShader = shader.vertexShader.replace(
     '#include <begin_vertex>',
-    '#include <begin_vertex>\ntransformed += normal * 0.025;'
+    '#include <begin_vertex>\ntransformed += normal * 0.015;'
   );
 };
 const inkEdges = new THREE.LineBasicMaterial({color:'#6f4252',transparent:true,opacity:.58});
@@ -37,7 +37,7 @@ function celShade(scene, cookie) {
     mesh.material=converted.get(source);
     let owner=mesh.parent;
     while(owner && owner!==cookie) owner=owner.parent;
-    if(owner===cookie || mesh.isSkinnedMesh) characterMeshes.push(mesh);
+    if(mesh.isSkinnedMesh || (owner===cookie && !mesh.userData.noOutline && Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z)>.14)) characterMeshes.push(mesh);
     else if(mesh.geometry===cube && mesh.position.y>.1 && [mesh.scale.x,mesh.scale.y,mesh.scale.z].sort((a,b)=>b-a)[1]>.41) {
       mesh.add(new THREE.LineSegments(boxEdges,inkEdges));
     }
@@ -258,62 +258,140 @@ function plant(scene,x,y,z) {
 
 function line(scene, color, points, radius=.025) {
   const curve = new THREE.CatmullRomCurve3(points);
-  return shape(scene,new THREE.TubeGeometry(curve, 18, radius, 8),color,0,0,0,1,1,1);
+  const stroke=shape(scene,new THREE.TubeGeometry(curve,18,radius,8),color,0,0,0,1,1,1);
+  stroke.userData.noOutline=true;
+  return stroke;
+}
+
+function hairLock(parent,color,points,width,depth) {
+  const curve=new THREE.CatmullRomCurve3(points);
+  const segments=18,sides=12;
+  const frames=curve.computeFrenetFrames(segments,false);
+  const positions=[],index=[];
+  const vertex=new THREE.Vector3();
+  for(let i=0;i<=segments;i++) {
+    const t=i/segments;
+    const center=curve.getPointAt(t);
+    const taper=.10+.90*Math.sin(Math.PI*(.23+.77*t))**.76;
+    for(let j=0;j<sides;j++) {
+      const angle=j/sides*Math.PI*2;
+      vertex.copy(center).addScaledVector(frames.normals[i],Math.cos(angle)*width*taper)
+        .addScaledVector(frames.binormals[i],Math.sin(angle)*depth*taper);
+      positions.push(vertex.x,vertex.y,vertex.z);
+      if(i<segments) {
+        const here=i*sides+j,next=i*sides+(j+1)%sides;
+        index.push(here,next,here+sides,next,next+sides,here+sides);
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return shape(parent,geometry,color,0,0,0,1,1,1);
+}
+
+function fabricRibbon(parent,x,y,z,angle) {
+  const group=new THREE.Group();
+  group.position.set(x,y,z);
+  group.rotation.z=angle;
+  parent.add(group);
+  for(const side of [-1,1]) {
+    const loop=new THREE.Shape();
+    loop.moveTo(0,0);
+    loop.bezierCurveTo(side*.105,.15,side*.278,.158,side*.266,.06);
+    loop.quadraticCurveTo(side*.272,-.081,side*.205,-.081);
+    loop.quadraticCurveTo(side*.121,-.092,0,0);
+    const geometry=new THREE.ExtrudeGeometry(loop,{depth:.029,bevelEnabled:true,bevelSize:.014,bevelThickness:.016,bevelSegments:2});
+    shape(group,geometry,side===1?'#f4e1c7':'#ffedce',0,0,0,1,1,1);
+    hairLock(group,'#eee0cb',[point(side*.039,-.030,-.01),point(side*.116,-.145,-.014),point(side*.162,-.27,-.025)],.046,.022);
+  }
+  oval(group,'#fff3db',0,0,.027,.056,.059,.044);
 }
 
 function makeCookie(scene) {
   const person=new THREE.Group();
   person.position.set(-3.7,0,-.9);
-  person.rotation.y=.18;
+  person.rotation.y=.25;
   scene.add(person);
-  const blue='#788cd1', piping='#f1d9bb', pink='#cb6f99', dark='#844362', skin='#f3bcac';
-  for (const side of [-1,1]) {
-    oval(person,blue,side*.19,.55,0,.16,.58,.18);
-    oval(person,'#8d628e',side*.19,.12,.11,.17,.12,.24);
-    const sleeve=oval(person,blue,side*.43,1.37,.01,.135,.41,.15);
-    sleeve.rotation.z=side*.30;
-    oval(person,skin,side*.52,1.05,.065,.105,.12,.10);
-    oval(person,piping,side*.49,1.16,.03,.126,.045,.132);
-  }
-  oval(person,blue,0,1.37,.0,.405,.49,.26);
-  box(person,piping,0,1.40,.257,.032,.55,.026);
-  for(let i=0;i<3;i++) oval(person,cream,.064,1.27+i*.14,.26,.025,.024,.023);
-  drum(person,skin,0,1.90,0,.14,.25);
-  const head = new THREE.Group();
-  person.add(head);
-  head.position.y=2.36;
-  oval(head,dark,0,.008,-.115,.51,.61,.40);
-  oval(head,skin,0,-.028,.072,.422,.48,.372);
+  const blue='#646eab',blueShade='#52598f',piping='#f1dcc0',skin='#f4c2b0';
+  const coral='#ce6d87',pink='#e38aa0',highlight='#f4a1af',shadow='#9f526d';
   for(const side of [-1,1]) {
-    oval(head,pink,side*.38,-.08,-.073,.145,.48,.17).rotation.z=side*.18;
-    const eye = new THREE.Group();
+    oval(person,blue,side*.181,.53,0,.174,.55,.19);
+    oval(person,piping,side*.181,.207,.014,.171,.029,.178);
+    oval(person,'#88668d',side*.18,.12,.105,.163,.109,.231);
+    const sleeve=oval(person,blue,side*.423,1.375,.016,.143,.398,.159);
+    sleeve.rotation.z=side*.263;
+    oval(person,skin,side*.509,1.065,.066,.100,.106,.085);
+    const cuff=oval(person,piping,side*.482,1.16,.039,.133,.032,.148);
+    cuff.rotation.z=side*.25;
+  }
+  oval(person,blueShade,0,1.275,-.025,.397,.466,.255);
+  oval(person,blue,0,1.442,.019,.409,.423,.251);
+  line(person,piping,[point(.044,1.19,.226),point(.033,1.43,.273),point(.004,1.69,.246)],.017);
+  for(const side of [-1,1]) {
+    line(person,piping,[point(side*.154,1.851,.117),point(side*.237,1.744,.214),
+      point(side*.164,1.682,.257),point(side*.048,1.614,.263)],.017);
+  }
+  for(let i=0;i<3;i++) oval(person,'#fff0cf',.078,1.298+i*.114,.257,.021,.020,.013);
+  box(person,blueShade,-.220,1.447,.258,.130,.111,.014);
+  line(person,piping,[point(-.279,1.50,.268),point(-.217,1.50,.277),point(-.158,1.50,.268)],.011);
+  drum(person,skin,0,1.893,0,.143,.21);
+
+  const head=new THREE.Group();
+  person.add(head);
+  head.position.y=2.325;
+  oval(head,shadow,0,.013,-.103,.487,.536,.368);
+  oval(head,coral,.021,.194,-.143,.469,.435,.367);
+  const jaw=ball.clone();
+  const verts=jaw.attributes.position;
+  for(let i=0;i<verts.count;i++) {
+    const y=verts.getY(i);
+    verts.setX(i,verts.getX(i)*(1-Math.max(0,-y-.2)*.23));
+  }
+  jaw.computeVertexNormals();
+  shape(head,jaw,skin,0,-.018,.06,.413,.461,.362);
+  const blinking=[];
+  for(const side of [-1,1]) {
+    const eye=new THREE.Group();
+    eye.position.set(side*.172,.013,.386);
+    eye.rotation.y=side*.16;
+    eye.rotation.z=side*.105;
     head.add(eye);
-    eye.position.set(side*.176,.006,.392);
-    eye.rotation.z=side*.10;
-    oval(eye,'#50334f',0,.007,0,.123,.139,.047);
-    oval(eye,'#fff6ee',0,-.005,.034,.105,.115,.028);
-    oval(eye,'#477cbe',-side*.012,-.013,.054,.072,.099,.026);
-    oval(eye,'#243b68',-side*.012,.002,.074,.046,.074,.010);
-    oval(eye,'#86c5e8',-side*.014,-.075,.078,.039,.015,.007);
-    oval(eye,'#fffef2',-.028,.063,.086,.027,.030,.009);
-    oval(eye,'#fffef2',.027,-.035,.087,.013,.015,.006);
-    line(eye,'#50334f',[point(-side*.114,.025,.037),point(0,.126,.031),point(side*.11,.070,.043),point(side*.15,.094,.027)],.019);
-    oval(head,'#df8ba4',side*.258,-.139,.367,.075,.029,.018);
-    for(let i=0;i<3;i++) {
-      const blush=box(head,'#bb658b',side*.26+(i-1)*.022,-.14,.385,.008,.031,.008);
-      blush.rotation.z=-.35;
-    }
+    blinking.push(eye);
+    oval(eye,'#63364f',0,.010,.002,.119,.106,.030);
+    oval(eye,'#fff5ee',0,-.001,.028,.105,.092,.021);
+    oval(eye,'#4c74b6',-side*.012,-.006,.048,.067,.091,.019);
+    oval(eye,'#263958',-side*.012,.006,.063,.037,.071,.009);
+    oval(eye,'#8ac4e5',-side*.012,-.059,.067,.037,.017,.006);
+    oval(eye,'#fffcf3',-.026,.050,.073,.022,.024,.007);
+    oval(eye,'#fff6ed',.023,-.033,.074,.009,.012,.005);
+    line(eye,'#653951',[point(-side*.112,.031,.025),point(0,.105,.026),
+      point(side*.095,.069,.033),point(side*.136,.087,.020)],.013);
+    line(head,'#b46b80',[point(side*.091,.153,.407),point(side*.168,.179,.401),point(side*.242,.164,.367)],.010);
+    oval(head,'#e393a0',side*.252,-.127,.355,.066,.026,.017);
+    hairLock(head,side===1?pink:coral,[point(side*.277,.412,.043),point(side*.398,.152,.125),
+      point(side*.396,-.071,.147),point(side*.337,-.305,.248)],.143,.092);
+    hairLock(head,shadow,[point(side*.323,.235,-.113),point(side*.428,-.046,-.072),point(side*.354,-.331,.055)],.105,.128);
   }
-  for(let i=0;i<5;i++) {
-    const fringe=oval(head,i%2 ? '#db82a8' : pink,-.28+i*.126,.282+(i%2)*.035,.315,.130,.247,.150);
-    fringe.rotation.z=-.43+i*.14;
-  }
-  oval(head,pink,-.34,.46,-.21,.236,.24,.22);
-  line(head,'#f7afca',[point(-.28,.409,.407),point(-.12,.522,.390),point(.117,.510,.375)],.018);
-  const pin = shape(head,new THREE.OctahedronGeometry(.10),'#ffe0a3',-.38,.275,.445,.66,.85,.22);
-  pin.rotation.z=.22;
-  oval(head,'#f3c7c3',-.43,.52,-.13,.14,.057,.06).rotation.z=.32;
-  oval(head,'#a75573',0,-.188,.418,.057,.028,.013);
+  const bangs=[
+    {c:coral,w:.126,p:[[-.33,.341,.253],[-.263,.368,.399],[-.281,.216,.431],[-.351,.114,.361]]},
+    {c:pink,w:.143,p:[[-.213,.496,.216],[-.155,.369,.450],[-.102,.215,.472],[-.137,.144,.435]]},
+    {c:highlight,w:.121,p:[[-.105,.521,.228],[-.020,.388,.457],[.042,.214,.472],[.015,.104,.451]]},
+    {c:pink,w:.125,p:[[.025,.491,.242],[.113,.383,.418],[.207,.289,.392],[.264,.176,.364]]},
+    {c:coral,w:.127,p:[[.142,.487,.203],[.24,.357,.337],[.333,.253,.333],[.353,.108,.31]]}
+  ];
+  for(const {c,w,p} of bangs) hairLock(head,c,p.map(v=>point(...v)),w,.104);
+  line(head,'#f8acb4',[point(-.286,.329,.452),point(-.220,.359,.503),point(-.150,.377,.531)],.007);
+  line(head,'#ffc0c7',[point(-.075,.423,.530),point(-.011,.392,.552),point(.039,.345,.557)],.008);
+  oval(head,coral,.279,.454,-.209,.291,.254,.248);
+  oval(head,pink,.368,.547,-.136,.206,.17,.195);
+  hairLock(head,highlight,[point(.245,.670,-.170),point(.415,.646,-.015),
+    point(.497,.544,-.043),point(.467,.410,-.112)],.081,.044);
+  fabricRibbon(head,.467,.468,.022,-.39);
+  oval(head,'#dd9e94',0,-.102,.427,.035,.033,.025);
+  line(head,'#a35268',[point(-.054,-.185,.389),point(0,-.203,.409),point(.055,-.171,.393)],.009);
+  head.userData.eyes=blinking;
   return head;
 }
 
@@ -494,7 +572,7 @@ export function createWorld(host) {
   scene.add(village);
   const updateVillage=makeVillage(village);
   village.visible=false;
-  const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#a69652',size:1.18,spotted:true });
+  const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#d6a750',size:1.18,spotted:true });
   const sparkles=new THREE.Group();
   const sparkShape=new THREE.OctahedronGeometry(.095);
   for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
@@ -601,7 +679,9 @@ export function createWorld(host) {
       follow(actor);
       cat.pose(actor,time,actor.moving,reduced);
       if(area==='village') updateVillage(time,reduced);
-      cookieHead.rotation.z=reduced ? 0 : .047*Math.sin(time*1.4);
+      cookieHead.rotation.z=reduced ? 0 : .035*Math.sin(time*1.4);
+      const blink=reduced?0:Math.max(0,1-Math.abs(time%5.7-4.65)/.12);
+      for(const eye of cookieHead.userData.eyes) eye.scale.y=1-.93*blink;
       sparkles.visible=magic;
       sparkles.position.set(actor.x,1.25,actor.z);
       for(const [i,spark] of sparkles.children.entries()) {

@@ -601,12 +601,17 @@ function updateActor(dt) {
     route.shift();
     if(!route.length && destination) interact(destination);
   } else {
-    moveBy((point.x-actor.x)*speed/remaining,(point.z-actor.z)*speed/remaining);
+    const dx=(point.x-actor.x)*speed/remaining,dz=(point.z-actor.z)*speed/remaining;
+    actor.x+=dx;
+    actor.z+=dz;
+    actor.facing=Math.atan2(-dx,-dz);
+    actor.steps+=speed;
+    actor.moving=true;
   }
 }
 
 function frame(now) {
-  const dt=Math.min(.04,(now-last)/1000);
+  const dt=Math.min(.12,(now-last)/1000);
   last=now;
   if(playing) {
     updateActor(dt);

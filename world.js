@@ -371,6 +371,9 @@ export function createWorld(host) {
       const extent=bakery.visible?9:16;
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
       sun.shadow.camera.updateProjectionMatrix();
+      cat.root.traverse(mesh=>{ if(mesh.isSkinnedMesh && mesh.material!==outlines) mesh.castShadow=bakery.visible; });
+      renderer.shadowMap.autoUpdate=bakery.visible;
+      renderer.shadowMap.needsUpdate=true;
       view();
       follow(actor);
     },

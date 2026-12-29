@@ -92,6 +92,73 @@ try {
 let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
 let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
 let goalStation=null;
+let atCounter=false;
+
+function kitchenView(enabled) {
+  atCounter=enabled;
+  keys.clear();
+  stopStick();
+  route=[];
+  destination=null;
+  actionPrompt.hidden=true;
+  document.body.classList.toggle('counter-view',enabled);
+  $('counter').hidden=!enabled;
+  $('return-counter').hidden=enabled;
+  for(const control of [stick,hopButton,$('stations'),$('room-label'),$('hud-goal')]) control.hidden=enabled;
+  document.body.classList.remove('notebook-open');
+  $('journal').setAttribute('aria-expanded','false');
+  refresh();
+}
+
+$('return-counter').onclick=()=>{
+  if(area==='village') setArea('bakery');
+  kitchenView(true);
+};
+async function explore(village=false) {
+  const button=$('explore');
+  if(button.disabled) return;
+  button.disabled=true;
+  button.textContent='Opening…';
+  try {
+    if(!world) world=await createWorld($('scene'));
+    if(village) setArea('village');
+    kitchenView(false);
+  } catch(error) {
+    console.error(error);
+    toast('3D needs WebGL 2. You can keep baking here.');
+  } finally {
+    button.disabled=false;
+    button.textContent='Explore 3D';
+  }
+};
+
+$('explore').onclick=()=>explore();
+
+function counterChoices(target,title) {
+  const lines={
+    cookie:state.power?'Oreo, can you teach me that sparkling trick?':'Oreo, I need your help to save our bakery.',
+    bake:state.power?'Let’s bake a batch to pay for the repairs.':'Let’s start with butter cookies, Oreo.',
+    sell:'The treats are ready. Shall we open the counter?',
+    window:'We can finally replace the cracked glass!',
+    oven:'We have enough coins to get the oven working properly.',
+    sign:'Let’s hang our sign so everyone can find us.'
+  };
+  $('line').textContent=lines[target] || 'We saved the bakery! What shall we make today?';
+  const next=target || (state.stock.length?'sell':'bake');
+  $('advance').textContent=target?title:next==='sell'?'Sell treats':'Bake again';
+  $('advance').onclick=()=>select(bakeryStations.find(s=>s.id===next));
+  const extra=state.stock.length && next!=='sell'?'sell':'bake';
+  $('extra').hidden=!state.met || extra===next;
+  $('extra').textContent=extra==='sell'?'Sell treats':'Bake';
+  $('extra').onclick=extra==='sell'?sell:bake;
+}
+for(let i=0;i<26;i++) {
+  const star=document.createElement('i');
+  star.textContent='✦';
+  star.style.cssText='left:'+(27+26*Math.random())+'%;bottom:'+(22+25*Math.random())+'%;animation-delay:-'+(Math.random()*4)+'s';
+  $('glitter').append(star);
+}
+
 let hopTime=hopDuration, hopFacing=0,hopForward=0;
 
 function hop() {
@@ -153,7 +220,7 @@ $('journal').addEventListener('click',()=>{
 
 $('map').addEventListener('click',()=>{
   show(area==='village'?'SAKURA VILLAGE':'OREO’S BAKERY','Where to?');
-  copy('Choose a place and Oreo will walk there.');
+  copy(atCounter?'Choose a station to use it.':'Choose a place and Oreo will walk there.');
   const options=node('div','','choices');
   body.append(options);
   for(const station of stations) choice(station.name,()=>{
@@ -211,6 +278,7 @@ function objective() {
 
 function refresh() {
   const [target,title,detail]=objective();
+  counterChoices(target,title);
   $('coins').textContent=state.coins;
   $('goal').textContent=title;
   $('goal-copy').textContent=detail;
@@ -258,6 +326,7 @@ panel.addEventListener('close',()=>{ keys.clear(); });
 $('guide').addEventListener('click',showControls);
 function showControls() {
   show('CONTROLS','How to play');
+  copy('Follow Cookie’s suggestions at the counter. Places opens any station. Choose Explore 3D to walk around, then Kitchen view to return.');
   copy('Drag the left stick or use WASD to move. Tap Hop or press Space to hop. When you reach a station, tap the action button or press E.');
   copy('Talk to Cookie, then use the baking table. Catch the ingredients, whisk the batter, then pull your tray out at the recipe heat. Sell batches for coins. Complete the three repair puzzles to save the bakery.');
   copy('Drag the scene to look around. Tap a place on screen or use the Places menu to walk there. Take Village lane to head outside. Your bakery progress saves in this browser.');
@@ -275,6 +344,11 @@ const stories={
     alt:'Cookie watches Oreo stir batter as golden sparks spiral around the bowl.',
     speaker:'Cookie', line:'“Oreo, your paws are glowing! I’ve never seen batter come together like that. Can you teach me?”'
   },
+  partners:{
+    label:'TWO BAKERS', title:'A little help from Cookie', art:'./kitchen-counter.jpg',
+    alt:'Cookie ties on a pink apron and checks the recipe while Oreo peeks over the counter.',
+    speaker:'Cookie', line:'“I did it! You stir, I’ll pack the boxes. We’ll earn 8 extra coins on every batch we sell together.”'
+  },
   reopening:{
     label:'BAKERY RESTORED', title:'The bakery is saved!', art:'./story-opening-day.jpg',
     alt:'Cookie and Oreo stand beside a full pastry case in the reopened bakery.',
@@ -288,6 +362,7 @@ function showStories() {
   body.append(list);
   const available=[stories.opening];
   if(state.power) available.push(stories.magic);
+  if(state.taught) available.push(stories.partners);
   if(state.repaired.length===repairs.length) available.push(stories.reopening);
   for(const story of available) choice(story.title,()=>cutscene(story,'Back to stories',showStories),list);
 }
@@ -323,9 +398,7 @@ function cookie() {
       catchIngredients(body,recipes[1].order,()=>{
         state.taught=true;
         save();
-        show('COOKIE','You make a good team');
-        portrait('Cookie','Cookie will help finish every batch you make from now on. Her extra treats earn 8 more coins per sale.');
-        choice('Back to the bakery',backToBakery,body,'primary');
+        cutscene(stories.partners,'Back to the bakery',backToBakery);
       },{gentle:reduced.matches});
     },body,'primary');
     return;
@@ -590,6 +663,17 @@ function pathTo(start,end) {
 
 function select(station) {
   if(!playing || panel.open) return;
+  if(atCounter) {
+    if(station.id==='outside') {
+      explore(true);
+      return;
+    }
+    if(station.id==='cookie') cookie();
+    else if(station.id==='bake') bake();
+    else if(station.id==='sell') sell();
+    else repairStation(station.id);
+    return;
+  }
   route=pathTo(actor,station);
   if(route.length) destination=station;
   else {
@@ -632,7 +716,7 @@ const getNear=()=>stations.reduce((nearest,station)=>{
 
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',event=>{
-  if(!playing || panel.open || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(atCounter || !playing || panel.open || event.altKey || event.metaKey || event.ctrlKey) return;
   if(event.code==='KeyQ' || event.code==='KeyR') world.look(event.code==='KeyQ'?15:-15,0);
   if(movement.has(event.code)) {
     event.preventDefault();
@@ -708,7 +792,7 @@ function updateActor(dt) {
 function frame(now) {
   const dt=Math.min(.12,(now-last)/1000);
   last=now;
-  if(playing && !panel.open) {
+  if(playing && !atCounter && !panel.open) {
     if(hopTime<hopDuration) {
       const previous=actor.hop?.air || 0;
       hopTime=Math.min(hopDuration,hopTime+dt);
@@ -746,7 +830,6 @@ function frame(now) {
 }
 
 try {
-  world=await createWorld($('scene'));
   for(const station of [...bakeryStations,...villageStations]) {
     const button=node('button',station.name,'station');
     button.type='button';
@@ -792,17 +875,14 @@ try {
     playing=true;
     document.body.classList.add('playing');
     for(const control of [$('journal'),$('map'),$('story'),quickSound,$('pause'),hopButton]) control.hidden=false;
-    stick.hidden=false;
+    kitchenView(true);
     $('intro').hidden=true;
-    $('stations').hidden=false;
-    $('room-label').hidden=false;
-    $('hud-goal').hidden=false;
     document.querySelector('.stage').focus({preventScroll:true});
   });
   requestAnimationFrame(frame);
 } catch (error) {
   $('start').hidden=true;
   $('load-error').hidden=false;
-  $('load-error').textContent='The 3D bakery could not open. Try a browser with WebGL 2 enabled.';
+  $('load-error').textContent='The kitchen could not open. Please reload the game.';
   console.error(error);
 }

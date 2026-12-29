@@ -1,9 +1,11 @@
 # Oreo’s Bakery
 
-A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* design. Play as Oreo, a white cat with small black spots and a black tip on her left ear. Discover Purrfect Baking, teach Cookie to bake, sell pastries, and repair the bakery.
+An illustrated, anime-inspired browser game based on the handwritten *Oreo’s Bakery* design. Play as Oreo, a white cat with small black spots and a black tip on her left ear. Discover Purrfect Baking, teach Cookie to bake, sell pastries, and repair the bakery.
 
 [Play Oreo’s Bakery](https://amberroseio.github.io/oreos-bakery/)
 
+- Follow Cookie’s suggestions at the illustrated kitchen counter to finish the story without walking between stations. Use Places to pick any station directly.
+- Choose **Explore 3D** to roam and **Kitchen view** to return.
 - On phones and tablets, drag the left thumbstick to move and tap Hop on the right. A separate action appears when you reach a station. Use the top buttons for the Notebook, sound and pause.
 - On a keyboard, move with WASD or the arrows, hop with Space, and press E to use a nearby station.
 - The camera follows close behind Oreo. Drag the scene to look around. Tap the ground to walk there, or open Places to go straight to a station.
@@ -13,7 +15,7 @@ A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* des
 - Progress is saved in the browser. Toggle baking sound effects in the Notebook.
 - Open Story scenes in the Notebook to replay unlocked scenes with Cookie and Oreo.
 
-Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s newer articulated cat rig and motion clips with an Oreo-specific coat and anime shading. WebGL 2 is required. The Three.js license is included in `vendor`.
+Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s newer articulated cat rig and motion clips with an Oreo-specific coat and anime shading. Only 3D exploration requires WebGL 2. The Three.js license is included in `vendor`.
 
 ## Character and scenery
 

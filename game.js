@@ -1,6 +1,6 @@
 import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=movement';
 import { villageStations, villageWalkable, villageFloor } from './village.js?v=movement';
-import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=curve';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=counter';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
 import { hopDuration, sampleHop } from './cat-motion.js';
@@ -244,7 +244,7 @@ function show(label,title) {
   keys.clear();
   stopStick();
   actionPrompt.hidden=true;
-  panel.classList.remove('story-panel');
+  panel.classList.remove('story-panel','baking-panel');
   $('panel-label').textContent=label;
   $('panel-title').textContent=title;
   body.replaceChildren();
@@ -335,6 +335,19 @@ function cookie() {
   choice('Back to the bakery',backToBakery,body,'primary');
 }
 
+function bakingScene(recipe,title,step) {
+  show(recipe.name.toUpperCase(),title);
+  panel.classList.add('baking-panel');
+  const sequence=node('ol','','baking-sequence');
+  sequence.setAttribute('aria-label','Recipe steps');
+  for(const [index,label] of ['Ingredients','Whisk','Bake'].entries()) {
+    const item=node('li',label,index<step?'complete':'');
+    if(index===step) item.setAttribute('aria-current','step');
+    sequence.append(item);
+  }
+  body.append(sequence);
+}
+
 function bake() {
   if(!state.met) {
     show('BAKING TABLE','Cookie has a recipe');
@@ -347,8 +360,8 @@ function bake() {
   body.append(options);
   for(const recipe of recipes) {
     const button=choice(recipe.icon+' '+recipe.name,()=>{
-      show('BAKING TABLE','Catch the ingredients');
-      copy('Slide the bowl under the falling ingredients. Use your finger, mouse, or the arrow keys.');
+      bakingScene(recipe,'Catch the ingredients',0);
+      copy('Slide the bowl under the ingredients. Drag, move your mouse, or use the arrow keys.');
       catchIngredients(body,recipe.order,clean=>whiskBatter(recipe,clean),{gentle:reduced.matches});
     },options,'choice',recipe.price+' coins per batch');
     button.disabled=!state.power && recipe.id!=='cookies';
@@ -356,7 +369,7 @@ function bake() {
 }
 
 function whiskBatter(recipe,clean) {
-  show('MIXING BOWL','Whisk the batter');
+  bakingScene(recipe,'Whisk the batter',1);
   copy('Stir in circles at a steady pace. You can also tap Whisk about once a second.');
   const bowl=node('button','','mix-bowl');
   bowl.type='button';
@@ -371,7 +384,9 @@ function whiskBatter(recipe,clean) {
   const feedback=node('div','Start with a smooth, steady stir.','feedback');
   feedback.setAttribute('role','status');
   const options=node('div','','choices row');
-  body.append(bowl,progress,feedback,options);
+  const counter=node('div','','whisk-counter');
+  counter.append(bowl);
+  body.append(counter,progress,feedback,options);
 
   let volume=0,angle=0,pointer=null,sampleTime=0,previousAngle=0,swept=0,lastTap=0;
   const lower=state.power?2.4:3.2;
@@ -430,7 +445,7 @@ function whiskBatter(recipe,clean) {
 }
 
 function ovenHeat(recipe,clean) {
-  show('OVEN','Bake '+recipe.name.toLowerCase());
+  bakingScene(recipe,'Set the oven',2);
   copy('Drag around the dial to set the heat. When the oven reaches the recipe temperature, drag the tray to the right to take it out.');
   bakeTray(body,recipe,()=>finishBatch(recipe,clean));
 }

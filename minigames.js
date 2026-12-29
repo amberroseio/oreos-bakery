@@ -72,7 +72,6 @@ export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) 
   const board=node('div','catch-board');
   board.tabIndex=0;
   board.setAttribute('aria-label','Catch ingredients. Use the left and right arrow keys to move the bowl.');
-  const shelf=node('div','catch-shelf');
   const ingredient=node('div','falling-food');
   ingredient.setAttribute('aria-hidden','true');
   const bowl=node('div','catch-bowl');
@@ -86,7 +85,9 @@ export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) 
     return chip;
   });
   tally.append(...chips);
-  board.append(shelf,ingredient,bowl);
+  const glint=node('span','catch-glint','✦');
+  glint.setAttribute('aria-hidden','true');
+  board.append(ingredient,bowl,glint);
   parent.append(board,tally,feedback);
 
   const lanes=[.26,.72,.43,.79,.21,.57,.34,.65];
@@ -123,6 +124,15 @@ export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) 
     if(fall<1) return;
     if(Math.abs(position-lane())<=.143) {
       effect('catch');
+      glint.style.left=100*position+'%';
+      if(!gentle) {
+        glint.getAnimations().forEach(animation=>animation.cancel());
+        glint.animate([
+          {opacity:0,transform:'translate(-50%,5px) scale(.55)'},
+          {opacity:1,transform:'translate(-50%,-16px) scale(1.35)',offset:.32},
+          {opacity:0,transform:'translate(-50%,-37px) scale(.82)'}
+        ],340);
+      }
       chips[index].classList.add('caught');
       chips[index].setAttribute('aria-label',ingredients[index]+' caught');
       feedback.textContent=ingredients[index]+' in the bowl!';

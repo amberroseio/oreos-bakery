@@ -1,6 +1,6 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=movement';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=movement';
-import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=counter';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=shop';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=shop';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=shop';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
 import { hopDuration, sampleHop } from './cat-motion.js';
@@ -21,7 +21,7 @@ const panel = $('panel');
 const body = $('panel-body');
 const keys = new Set();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const actor = {x:0, y:0, z:3.95, facing:.70, steps:0, moving:false};
+const actor = {x:0, y:0, z:2.77, facing:.57, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
 const soundButton=$('sound');
@@ -361,7 +361,7 @@ function bake() {
   for(const recipe of recipes) {
     const button=choice(recipe.icon+' '+recipe.name,()=>{
       bakingScene(recipe,'Catch the ingredients',0);
-      copy('Slide the bowl under the ingredients. Drag, move your mouse, or use the arrow keys.');
+      copy('Catch the ingredient shown above the counter. Dodge the extras.');
       catchIngredients(body,recipe.order,clean=>whiskBatter(recipe,clean),{gentle:reduced.matches});
     },options,'choice',recipe.price+' coins per batch');
     button.disabled=!state.power && recipe.id!=='cookies';
@@ -446,7 +446,7 @@ function whiskBatter(recipe,clean) {
 
 function ovenHeat(recipe,clean) {
   bakingScene(recipe,'Set the oven',2);
-  copy('Drag around the dial to set the heat. When the oven reaches the recipe temperature, drag the tray to the right to take it out.');
+  copy('The heat rises in pulses. Press Pull tray when the thermometer reaches the recipe mark.');
   bakeTray(body,recipe,()=>finishBatch(recipe,clean));
 }
 
@@ -746,7 +746,7 @@ function frame(now) {
 }
 
 try {
-  world=createWorld($('scene'));
+  world=await createWorld($('scene'));
   for(const station of [...bakeryStations,...villageStations]) {
     const button=node('button',station.name,'station');
     button.type='button';

@@ -124,6 +124,11 @@ function shop(parent,x,z,accent,bakery) {
     lantern(group,side*1.72,2.36,2.03);
   }
   box(group,bark,0,2.93,1.68,4.44,.20,.19);
+  box(group,'#b88974',0,.185,1.97,3.97,.16,.55);
+  box(group,'#e2ad88',0,.27,2.15,3.97,.045,.12);
+  for(const x of [-1.9,-1.15,1.15,1.9]) {
+    box(group,bark,x,2.79,1.86,.122,.18,.36);
+  }
   box(group,plum,0,1.16,1.74,1.25,2.1,.15);
   box(group,'#d89c80',0,1.19,1.828,1.025,1.87,.06);
   noren(group,{y:2.57,z:2.01,width:1.38,height:.61,color:accent,
@@ -163,21 +168,81 @@ function temple(parent) {
   for(let i=0;i<4;i++) drum(group,'#edc27d',0,5.01+i*.105,0,.19-i*.034,.043);
 }
 
+let blossomMaterial;
+function blossomPaint() {
+  if(blossomMaterial) return blossomMaterial;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=96;
+  const ctx=canvas.getContext('2d');
+  for(let i=0;i<5;i++) {
+    ctx.save();
+    ctx.translate(48,49);
+    ctx.rotate(i*Math.PI*2/5);
+    const glow=ctx.createRadialGradient(0,-25,1,0,-18,28);
+    glow.addColorStop(0,'#fff7e7');
+    glow.addColorStop(.64,'#ffd6df');
+    glow.addColorStop(1,'#d883a6');
+    ctx.fillStyle=glow;
+    ctx.beginPath();
+    ctx.moveTo(0,3);
+    ctx.bezierCurveTo(-23,-19,-18,-43,-5,-42);
+    ctx.quadraticCurveTo(0,-38,4,-43);
+    ctx.bezierCurveTo(22,-44,20,-22,0,3);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle='#ad557c';
+  ctx.beginPath();
+  ctx.arc(48,48,7,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#ffe3a5';
+  for(let i=0;i<6;i++){
+    const angle=i*Math.PI/3;
+    ctx.beginPath();
+    ctx.arc(48+Math.cos(angle)*7,48+Math.sin(angle)*7,1.4,0,Math.PI*2);
+    ctx.fill();
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  blossomMaterial=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,alphaTest:.42,toneMapped:false});
+  return blossomMaterial;
+}
+
 function cherry(parent,x,z,size,index) {
   const group=place(parent,x,z);
   group.scale.setScalar(size);
-  shape(group,tapered,bark,0,1.10,0,.26,2.2,.27);
-  const colors=['#e797ad','#f2aec0','#ffc3cc','#f4a6be','#d489a9'];
+  tube(group,bark,[point(0,0,0),point(.08,1.03,-.04),point(-.08,1.96,.035),point(.025,2.65,0)],.185);
+  for(let i=0;i<4;i++) {
+    const turn=i*Math.PI/2+index;
+    const flare=rock(group,'#816360',Math.cos(turn)*.16,.08,Math.sin(turn)*.16,.22,.19,.14);
+    flare.rotation.y=turn;
+  }
+  const colors=['#d988a5','#eaa0b6','#f4b2c4','#f0a4bf','#cf84a4'];
+  const paint=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blossomPaint(),96);
+  group.add(paint);
+  const blossom=new THREE.Object3D();
+  let count=0;
   for(let i=0;i<6;i++) {
     const a=i*2.399+index;
     const radius=i===0?0:1.03+rand(i+index)*.52;
     const y=2.5+rand(i+index*3)*.7;
     const tx=Math.cos(a)*radius,tz=Math.sin(a)*radius;
-    tube(group,bark,[point(0,.88+i*.11,0),point(tx*.55,1.88,tz*.60),point(tx,y,tz)],.105);
-    rock(group,colors[(i+index)%colors.length],tx,y,tz,1.25,.98,1.19).rotation.y=a;
+    tube(group,bark,[point(0,.88+i*.11,0),point(tx*.55,1.88,tz*.60),point(tx,y,tz)],.103);
+    oval(group,colors[(i+index)%colors.length],tx,y,tz,1.01,.77,1.02).rotation.y=a;
     for(let j=0;j<3;j++) {
-      const dx=(rand(index+i*17+j*5)-.5)*1.57,dz=(rand(index*4+i*8+j*11)-.5)*1.46;
-      rock(group,colors[(i+j+index+1)%colors.length],tx+dx,y+.32+rand(j+i)*.29,tz+dz,.62,.44,.57);
+      const dx=(rand(index+i*17+j*5)-.5)*1.46,dz=(rand(index*4+i*8+j*11)-.5)*1.40;
+      oval(group,colors[(i+j+index+1)%colors.length],tx+dx,y+.32+rand(j+i)*.29,tz+dz,.54,.33,.51);
+    }
+    for(let j=0;j<16;j++) {
+      const angle=j*2.399+rand(i*21+index*7)*Math.PI*2;
+      const vertical=(j/15)*1.52-.61;
+      const r=.90*Math.sqrt(Math.max(.08,1-vertical*vertical));
+      const noise=rand(j*9+i*48+index*3);
+      blossom.position.set(tx+Math.cos(angle)*(r+.13*noise),y+vertical*.77,tz+Math.sin(angle)*(r+.17*noise));
+      blossom.rotation.set(-vertical*.79,Math.PI/2-angle,noise*.59);
+      blossom.scale.setScalar(.13+noise*.22);
+      blossom.updateMatrix();
+      paint.setMatrixAt(count++,blossom.matrix);
     }
   }
 }

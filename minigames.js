@@ -68,16 +68,19 @@ function drag(element,{start,move,drop,cancel}) {
   });
 }
 
+const decoys=[['Onion','🧅'],['Broccoli','🥦'],['Mushroom','🍄'],['Chili','🌶️'],['Olives','🫒']];
+
 export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) {
   const board=node('div','catch-board');
   board.tabIndex=0;
-  board.setAttribute('aria-label','Catch ingredients. Use the left and right arrow keys to move the bowl.');
-  const ingredient=node('div','falling-food');
-  ingredient.setAttribute('aria-hidden','true');
+  board.setAttribute('aria-label','Catch the recipe ingredients. Use the left and right arrows to move the bowl.');
   const bowl=node('div','catch-bowl');
+  const glint=node('span','catch-glint','✦');
+  glint.setAttribute('aria-hidden','true');
   const tally=node('div','catch-tally');
   tally.setAttribute('aria-label','Ingredients');
-  const feedback=status('Move the bowl to catch each ingredient.');
+  const goal=node('div','catch-next');
+  const feedback=status('Stay clear of the extra ingredients.');
   const chips=ingredients.map(name=>{
     const chip=node('span','food-chip',food[name]);
     chip.title=name;
@@ -85,169 +88,196 @@ export function catchIngredients(parent,ingredients,complete,{gentle=false}={}) 
     return chip;
   });
   tally.append(...chips);
-  const glint=node('span','catch-glint','✦');
-  glint.setAttribute('aria-hidden','true');
-  board.append(ingredient,bowl,glint);
-  parent.append(board,tally,feedback);
+  board.append(bowl,glint);
+  parent.append(goal,board,tally,feedback);
 
-  const lanes=[.26,.72,.43,.79,.21,.57,.34,.65];
-  let position=.50,index=0,attempt=0,fall=0,wait=.65,clean=true,finished=false;
-  const lane=()=>lanes[(index*3+attempt)%lanes.length];
-  const drawBowl=()=>{ bowl.style.left=100*position+'%'; };
-  function aim(event) {
-    const bounds=board.getBoundingClientRect();
-    position=clamp((event.clientX-bounds.left)/bounds.width,.12,.88);
-    drawBowl();
+  const lanes=[.14,.32,.50,.68,.86];
+  let position=.50,index=0,wave=0,clock=0,nap=0,clean=true,finished=false,items=[];
+  function aimAt(value) {
+    position=clamp(value,.12,.88);
+    bowl.style.left=100*position+'%';
   }
+  const aim=event=>{
+    const bounds=board.getBoundingClientRect();
+    aimAt((event.clientX-bounds.left)/bounds.width);
+  };
   board.addEventListener('pointermove',event=>{ if(event.pointerType==='mouse') aim(event); });
   drag(board,{start:aim,move:aim});
   board.addEventListener('keydown',event=>{
     if(event.key!=='ArrowLeft' && event.key!=='ArrowRight') return;
     event.preventDefault();
-    position=clamp(position+(event.key==='ArrowLeft'?-.13:.13),.12,.88);
-    drawBowl();
+    const lane=Math.round((position-.14)/.18);
+    aimAt(lanes[clamp(lane+(event.key==='ArrowLeft'?-1:1),0,lanes.length-1)]);
   });
-  function drawIngredient() {
-    ingredient.textContent=food[ingredients[index]];
-    ingredient.style.left=lane()*100+'%';
-    ingredient.style.top=(13+66*fall)+'%';
+  function nextWave() {
+    clock=0;
+    const wanted=ingredients[index];
+    const lane=(wave*3+1)%lanes.length;
+    const pace=gentle?1.65:1.13-Math.min(index,.8*ingredients.length)*.085;
+    const wrong=decoys[(wave+index)%decoys.length];
+    const wrongTwo=decoys[(wave+index+2)%decoys.length];
+    const plan=[
+      {name:wanted,icon:food[wanted],correct:true,x:lanes[lane],from:.23,arrival:pace+.23},
+      {name:wrong[0],icon:wrong[1],correct:false,x:lanes[(lane+1)%5],from:.08,arrival:pace+.11}
+    ];
+    if(index>0 || wave>0) plan.push({
+      name:wrongTwo[0],icon:wrongTwo[1],correct:false,x:lanes[(lane+3)%5],from:.32,arrival:pace+.36
+    });
+    goal.textContent='Catch '+food[wanted]+' '+wanted;
+    for(const [i,chip] of chips.entries()) chip.classList.toggle('next',i===index);
+    items=plan.map(item=>{
+      const sprite=node('div','falling-food',item.icon);
+      sprite.setAttribute('aria-hidden','true');
+      sprite.style.left=100*item.x+'%';
+      sprite.style.top='-14%';
+      board.prepend(sprite);
+      return {...item,sprite,done:false};
+    });
+    wave++;
   }
-  drawIngredient();
-  drawBowl();
+  function renderGlint() {
+    glint.style.left=100*position+'%';
+    if(gentle) return;
+    glint.getAnimations().forEach(animation=>animation.cancel());
+    glint.animate([
+      {opacity:0,transform:'translate(-50%,5px) scale(.55)'},
+      {opacity:1,transform:'translate(-50%,-16px) scale(1.35)',offset:.32},
+      {opacity:0,transform:'translate(-50%,-37px) scale(.82)'}
+    ],260);
+  }
+  aimAt(.50);
   board.focus({preventScroll:true});
+  nextWave();
   animate(board,elapsed=>{
     if(finished) return;
-    wait-=elapsed;
-    if(wait>0) return;
-    fall+=elapsed/(gentle?2.5:1.70);
-    drawIngredient();
-    if(fall<1) return;
-    if(Math.abs(position-lane())<=.143) {
-      effect('catch');
-      glint.style.left=100*position+'%';
-      if(!gentle) {
-        glint.getAnimations().forEach(animation=>animation.cancel());
-        glint.animate([
-          {opacity:0,transform:'translate(-50%,5px) scale(.55)'},
-          {opacity:1,transform:'translate(-50%,-16px) scale(1.35)',offset:.32},
-          {opacity:0,transform:'translate(-50%,-37px) scale(.82)'}
-        ],340);
+    if(nap>0) {
+      nap-=elapsed;
+      if(nap<=0) nextWave();
+      return;
+    }
+    clock+=elapsed;
+    let caught=false;
+    for(const item of items) {
+      if(item.done) continue;
+      const progress=(clock-item.from)/(item.arrival-item.from);
+      item.sprite.style.top=(progress<0?-14:9+68*Math.min(1,progress))+'%';
+      if(progress<1) continue;
+      item.done=true;
+      item.sprite.remove();
+      const inBowl=Math.abs(position-item.x)<=.105;
+      if(item.correct) {
+        if(inBowl) {
+          effect('catch');
+          renderGlint();
+          chips[index].classList.add('caught');
+          chips[index].setAttribute('aria-label',item.name+' caught');
+          feedback.textContent=item.name+' in the bowl!';
+          caught=true;
+        } else {
+          clean=false;
+          feedback.textContent='Missed '+item.name.toLowerCase()+'. Try the next drop.';
+        }
+      } else if(inBowl) {
+        clean=false;
+        effect('dial');
+        feedback.textContent='That '+item.name.toLowerCase()+' doesn’t belong in this recipe.';
+        bowl.getAnimations().forEach(animation=>animation.cancel());
+        if(!gentle) bowl.animate([{rotate:'0deg'},{rotate:'-6deg'},{rotate:'5deg'},{rotate:'0deg'}],230);
       }
-      chips[index].classList.add('caught');
-      chips[index].setAttribute('aria-label',ingredients[index]+' caught');
-      feedback.textContent=ingredients[index]+' in the bowl!';
+    }
+    if(caught) {
       index++;
       if(index===ingredients.length) {
         finished=true;
         complete(clean);
         return;
       }
-    } else {
-      clean=false;
-      attempt++;
-      feedback.textContent='Missed it. Another '+ingredients[index].toLowerCase()+' is coming.';
     }
-    fall=0;
-    wait=.63;
-    drawIngredient();
+    if(items.every(item=>item.done)) nap=gentle?.34:.22;
   });
 }
 
+const minHeat=125,maxHeat=225;
+export function ovenRate(seconds,round,gentle) {
+  const pulse=Math.sin(seconds*3.2+round*1.41)+.40*Math.sin(seconds*7.4-round*.22);
+  return (gentle?22:31)+(gentle?7:12)*pulse;
+}
+
 export function bakeTray(parent,recipe,complete) {
-  const chamber=node('div','oven-chamber oven-play');
+  const chamber=node('div','oven-chamber oven-play timed-oven');
   const readout=node('div','oven-readouts');
-  const temperature=node('output','oven-temperature','150°C');
+  const temperature=node('output','oven-temperature',minHeat+'°C');
   temperature.setAttribute('aria-label','Current oven temperature');
   const target=node('span','oven-target','Recipe '+recipe.heat+'°C');
   readout.append(temperature,target);
   const cavity=node('div','oven-cavity');
-  const tray=button('', 'oven-tray pull-tray',()=>{});
-  tray.setAttribute('aria-label','Tray handle');
+  const tray=node('div','oven-tray');
   tray.dataset.recipe=recipe.id;
+  tray.setAttribute('aria-hidden','true');
   tray.append(...Array.from({length:recipe.id==='cake'?1:5},()=>node('i','')));
   cavity.append(tray);
   chamber.append(readout,cavity);
 
-  const consolePanel=node('div','oven-console');
-  const dial=button('', 'heat-dial',()=>{});
-  dial.setAttribute('role','slider');
-  dial.setAttribute('aria-label','Oven heat dial');
-  dial.setAttribute('aria-valuemin','130');
-  dial.setAttribute('aria-valuemax','230');
-  dial.append(node('i','dial-tick'));
-  const setting=node('output','dial-setting');
-  const feedback=status('Turn the heat dial. The oven takes a moment to warm up.');
-  let heat=150,setpoint=150,pullStart=0,taken=false;
-  const take=button('Take tray out','primary',takeTray);
-  consolePanel.append(dial,setting,take);
-  parent.append(chamber,consolePanel,feedback);
-
-  function setHeat(next) {
-    const settingValue=clamp(Math.round(next/5)*5,130,230);
-    if(settingValue!==setpoint) effect('dial');
-    setpoint=settingValue;
-    setting.textContent='Dial '+setpoint+'°C';
-    dial.setAttribute('aria-valuenow',String(setpoint));
-    dial.style.setProperty('--dial-angle',(-135+270*(setpoint-130)/100)+'deg');
+  const gauge=node('div','oven-gauge');
+  gauge.setAttribute('role','meter');
+  gauge.setAttribute('aria-label','Oven temperature');
+  gauge.setAttribute('aria-valuemin',minHeat);
+  gauge.setAttribute('aria-valuemax',maxHeat);
+  const fill=node('div','oven-gauge-fill');
+  const marker=node('i','oven-mark');
+  marker.style.left=(recipe.heat-minHeat)+'%';
+  gauge.append(fill,marker);
+  const feedback=status('Start the oven when you’re ready.');
+  const take=button('Start oven','primary oven-take',press);
+  parent.append(chamber,gauge,feedback,take);
+  const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tolerance=gentle?9:7;
+  let heat=minHeat,seconds=0,round=0,state='waiting',cue=false;
+  function showHeat() {
+    temperature.textContent=Math.round(heat)+'°C';
+    gauge.setAttribute('aria-valuenow',Math.round(heat));
+    chamber.style.setProperty('--heat',(heat-minHeat)/(maxHeat-minHeat));
+    fill.style.width=(heat-minHeat)+'%';
   }
-  function turn(event) {
-    const bounds=dial.getBoundingClientRect();
-    const x=event.clientX-bounds.left-bounds.width/2;
-    const y=event.clientY-bounds.top-bounds.height/2;
-    if(Math.hypot(x,y)<8) return;
-    const degrees=Math.atan2(x,-y)*180/Math.PI;
-    setHeat(130+(clamp(degrees,-135,135)+135)/2.7);
+  function retry(message) {
+    state='retry';
+    take.textContent='Try again';
+    feedback.textContent=message;
+    chamber.classList.remove('is-ready');
   }
-  drag(dial,{start:turn,move:turn,drop:turn});
-  dial.addEventListener('keydown',event=>{
-    const delta={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5,PageUp:20,PageDown:-20}[event.key];
-    if(delta===undefined) return;
-    event.preventDefault();
-    setHeat(setpoint+delta);
-  });
-  function takeTray() {
-    if(taken) return;
-    if(Math.abs(heat-recipe.heat)<=3) {
-      taken=true;
-      effect('tray');
-      complete();
+  function press() {
+    if(state==='done') return;
+    if(state==='waiting' || state==='retry') {
+      heat=minHeat;
+      seconds=0;
+      cue=false;
+      round++;
+      showHeat();
+      state='heating';
+      take.textContent='Pull tray';
+      feedback.textContent='Pull as the heat reaches '+recipe.heat+'°C.';
       return;
     }
-    feedback.textContent=heat<recipe.heat?'Give the oven a little more heat.':'Let the oven cool a little.';
-    tray.style.removeProperty('--pull');
+    if(Math.abs(heat-recipe.heat)<=tolerance) {
+      state='done';
+      effect('tray');
+      complete();
+    } else retry(heat<recipe.heat?'A little early. Start a fresh oven run.':'A little hot. Start a fresh oven run.');
   }
-  drag(tray,{
-    start:event=>{ pullStart=event.clientX; },
-    move:event=>{
-      const pulled=clamp(event.clientX-pullStart,0,85);
-      tray.style.setProperty('--pull',pulled+'px');
-    },
-    drop:event=>{
-      if(event.clientX-pullStart>=53) takeTray();
-      else tray.style.removeProperty('--pull');
-    },
-    cancel:()=>tray.style.removeProperty('--pull')
-  });
-  tray.addEventListener('keydown',event=>{
-    if(event.key==='Enter' || event.key===' ') {
-      event.preventDefault();
-      takeTray();
-    }
-  });
-  let wasReady=false;
-  setHeat(setpoint);
-  dial.focus({preventScroll:true});
+  showHeat();
+  take.focus({preventScroll:true});
   animate(chamber,elapsed=>{
-    heat+=(setpoint-heat)*Math.min(1,elapsed*2.55);
-    temperature.textContent=Math.round(heat)+'°C';
-    chamber.style.setProperty('--heat',(heat-120)/110);
-    const ready=Math.abs(heat-recipe.heat)<=3;
-    if(ready!==wasReady) {
-      chamber.classList.toggle('is-ready',ready);
-      if(ready) effect('ready');
-      feedback.textContent=ready?'At recipe heat. Pull the tray to the right.':'The oven temperature is changing.';
-      wasReady=ready;
+    if(state!=='heating') return;
+    seconds+=elapsed;
+    heat=Math.min(maxHeat,heat+elapsed*ovenRate(seconds,round,gentle));
+    showHeat();
+    if(!cue && heat>=recipe.heat-tolerance && heat<=recipe.heat+tolerance) {
+      cue=true;
+      effect('ready');
+      chamber.classList.add('is-ready');
     }
+    if(heat>recipe.heat+tolerance) chamber.classList.remove('is-ready');
+    if(heat===maxHeat) retry('The oven ran hot. Try another round.');
   });
 }
 

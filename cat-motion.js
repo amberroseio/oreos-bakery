@@ -9,7 +9,7 @@ export function sampleHop(progress,height) {
   const gather=progress<takeoff?Math.sin(Math.PI*progress/takeoff):0;
   const land=progress>touchdown?Math.sin(Math.PI*(progress-touchdown)/(1-touchdown)):0;
   return {
-    air, gather, land,
+    progress, air, gather, land,
     flight:Math.sin(Math.PI*air),
     lift:4*height*air*(1-air)
   };

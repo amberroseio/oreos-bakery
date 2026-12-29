@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { makeCat, shape } from './cats.js?v=movement';
-import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=movement';
+import { makeOreoRig } from './oreo-rig.js';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=shop';
 import { noren } from './fabric.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -37,7 +38,7 @@ function celShade(scene, cookie) {
     mesh.material=converted.get(source);
     let owner=mesh.parent;
     while(owner && owner!==cookie) owner=owner.parent;
-    if(mesh.isSkinnedMesh || (owner===cookie && !mesh.userData.noOutline && Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z)>.14)) characterMeshes.push(mesh);
+    if((mesh.isSkinnedMesh && !mesh.userData.noOutline) || (owner===cookie && !mesh.userData.noOutline && Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z)>.14)) characterMeshes.push(mesh);
     else if(mesh.geometry===cube && mesh.position.y>.1 && [mesh.scale.x,mesh.scale.y,mesh.scale.z].sort((a,b)=>b-a)[1]>.41) {
       mesh.add(new THREE.LineSegments(boxEdges,inkEdges));
     }
@@ -111,14 +112,14 @@ export const stations = [
   { id:'window', name:'Window', x:-4.2, z:-2.75, mx:-3.9, my:3.45, mz:-4.55 },
   { id:'oven', name:'Oven', x:3.55, z:-2.13, mx:3.65, my:3, mz:-3.75 },
   { id:'sign', name:'Shop sign', x:-3.8, z:2.95, mx:-4.92, my:1.75, mz:2.95 },
-  { id:'outside', name:'Village lane', x:5.48, z:4.86, mx:5.8, my:.72, mz:5.05 }
+  { id:'outside', name:'Village lane', x:5.41, z:4.28, mx:5.38, my:2.62, mz:4.45 }
 ].map(roomPoint);
 
 const furniture = [
   { id:'bake', x:0, z:-.65, w:1.60, d:.92, h:1.29 },
   { id:'sell', x:4.28, z:2.2, w:1.02, d:1.02, h:1.98 },
   { id:'oven', x:3.6, z:-3.9, w:1.20, d:.76, h:2.28 },
-  { id:'cookie', x:-3.7, z:-.9, w:.41, d:.38, h:2.8 },
+  { id:'cookie', x:-3.7, z:-.9, w:.41, d:.38, h:3.25 },
   { id:'sign', x:-4.95, z:3.28, w:.35, d:.55, h:1.45 },
   { x:-5.85, z:-3.5, w:.47, d:.47, h:.9 }
 ].map(item=>layout[item.id] ? {...item,x:item.x+layout[item.id].x,z:item.z+layout[item.id].z}
@@ -142,7 +143,6 @@ footprint.bezierCurveTo(7.06,-.94,6.30,-2.65,4.80,-3.52);
 footprint.bezierCurveTo(3.72,-4.49,2.79,-6.02,.76,-6.09);
 footprint.bezierCurveTo(-2.77,-6.33,-5.60,-5.48,-6.62,-3.81);
 footprint.bezierCurveTo(-7.56,-2.24,-7.38,2.54,-6.80,3.95);
-const boundary=footprint.getPoints(14);
 
 const wall=new THREE.CatmullRomCurve3([
     point(-6.8,0,-1.65),point(-6.85,0,-3.32),point(-6.28,0,-4.7),
@@ -150,27 +150,35 @@ const wall=new THREE.CatmullRomCurve3([
     point(3.39,0,-5.22),point(5.40,0,-4.63),point(6.46,0,-3.35)
   ]).getPoints(56);
 
-function behindCounterWall(x,z) {
-  if(z>-1.6) return false;
-  if(x<-6.61) return true;
-  for(let i=1;i<wall.length;i++) {
-    const a=wall[i-1],b=wall[i];
-    if(x<=a.x || x>b.x) continue;
-    const face=a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x);
-    if(z<face+.23) return true;
+const ceilingHeight=4.62;
+const sideWalls=[
+  {a:[6.46,-3.35],b:[6.67,3.55],window:true},
+  {a:[6.67,3.55],b:[6.42,4.52]},
+  {a:[6.42,4.52],b:[4.40,4.52],door:true},
+  {a:[4.40,4.52],b:[-5.60,4.52],window:true},
+  {a:[-5.60,4.52],b:[-6.77,3.62]},
+  {a:[-6.77,3.62],b:[-6.80,-1.65],window:true}
+];
+const enclosure=[...wall.map(({x,z})=>[x,z]),...sideWalls.map(wall=>wall.b)];
+function insideShop(x,z) {
+  let inside=false;
+  for(let i=0,j=enclosure.length-1;i<enclosure.length;j=i++) {
+    const [ax,az]=enclosure[i],[bx,bz]=enclosure[j];
+    if((az>z)!==(bz>z) && x<(bx-ax)*(z-az)/(bz-az)+ax) inside=!inside;
   }
-  return false;
+  return inside;
+}
+
+function crossesWall(x,z,{a,b,door}) {
+  if(door) return false;
+  const dx=b[0]-a[0],dz=b[1]-a[1];
+  const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);
+  return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<.24;
 }
 
 export function walkable(x,z) {
   const localX=x/roomScale.x,localZ=z/roomScale.z;
-  const patio=((localX-5.25)/2.8)**2+((localZ-4.72)/1.74)**2<1;
-  let inside=false;
-  for(let i=0,j=boundary.length-1;i<boundary.length;j=i++) {
-    const a=boundary[i],b=boundary[j],y=-localZ*1.045;
-    if((a.y>y)!==(b.y>y) && localX*1.045<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
-  }
-  if(!patio && (!inside || behindCounterWall(localX,localZ))) return false;
+  if(!insideShop(localX,localZ) || sideWalls.some(panel=>crossesWall(localX,localZ,panel))) return false;
   return furniture.every(item=>Math.abs(x-item.x)>item.w+.26 || Math.abs(z-item.z)>item.d+.26);
 }
 
@@ -178,7 +186,7 @@ function floorTexture() {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   const ctx=canvas.getContext('2d');
-  const colors=['#e8b787','#edc298','#e8bd95','#efcda8','#e1ab88'];
+  const colors=['#c89873','#d7aa83','#d2a782','#ddb18a','#c39171'];
   for(let row=0;row<16;row++) for(let col=-1;col<4;col++) {
     const x=col*128+(row%3)*38,y=row*32;
     ctx.fillStyle=colors[(row*7+col+5)%colors.length];
@@ -214,7 +222,7 @@ function curvedBakery(scene) {
   floor.material.map=floorTexture();
   floor.castShadow=false;
 
-  const top=i=>2.30+1.59*Math.sin(Math.PI*i/(wall.length-1))**.54;
+  const top=()=>ceilingHeight;
   function band(color,low,high,depth) {
     const positions=[],triangles=[];
     for(const [i,p] of wall.entries()) {
@@ -228,6 +236,7 @@ function curvedBakery(scene) {
     const mesh=shape(scene,geometry,color,0,0,0,1,1,1);
     mesh.material=mesh.material.clone();
     mesh.material.side=THREE.DoubleSide;
+    mesh.castShadow=false;
   }
   band('#f4d5b6',()=>.01,top,0);
   band('#d997a3',()=>.04,()=>.93,.048);
@@ -417,9 +426,84 @@ function makeCookie(scene) {
   return head;
 }
 
+function enclosedWalls(parent) {
+  const cedar='#885b60',paper='#f6dec0',rose='#c88a8c';
+  // A closed ceiling follows the same perimeter as collision and the wall panels.
+  const floorplan=new THREE.Shape(enclosure.map(([x,z])=>new THREE.Vector2(x,-z)));
+  const lid=new THREE.ShapeGeometry(floorplan);
+  lid.rotateX(-Math.PI/2);
+  const ceiling=shape(parent,lid,'#b98672',0,ceilingHeight,0,1,1,1);
+  ceiling.material=ceiling.material.clone();
+  ceiling.material.side=THREE.DoubleSide;
+  ceiling.castShadow=false;
+  for(const x of [-5,-2.52,0,2.52,5]) {
+    const rafter=box(parent,cedar,x,ceilingHeight-.15,-.43,.18,.23,9.70);
+    rafter.castShadow=false;
+  }
+  for(const z of [-3.4,.1,3.45]) {
+    box(parent,'#9d6c65',0,ceilingHeight-.25,z,12.6,.13,.17).castShadow=false;
+  }
+  for(const {a,b,door,window} of sideWalls) {
+    const group=new THREE.Group();
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+    group.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);
+    group.rotation.y=-Math.atan2(dz,dx);
+    parent.add(group);
+    const panel=(color,x,y,w,h,z=0,d=.18)=>{
+      const mesh=box(group,color,x,y,z,w,h,d);
+      mesh.castShadow=false;
+      return mesh;
+    };
+    if(door) {
+      for(const x of [-length/2,length/2]) panel(cedar,x,1.41,.15,2.82);
+      panel(paper,0,(2.82+ceilingHeight)/2,length,ceilingHeight-2.82);
+      panel(cedar,0,2.84,length+.11,.18);
+      noren(group,{y:2.70,z:.13,width:length-.16,height:.50,color:'#8f506d',marks:['','桜','']});
+    } else if(window) {
+      const span=length*.72,center=0,base=1.22,top=3.38;
+      panel(paper,0,base/2,length,base);
+      panel(paper,0,(top+ceilingHeight)/2,length,ceilingHeight-top);
+      const margin=(length-span)/2;
+      for(const side of [-1,1]) panel(paper,side*(span+margin)/2,(base+top)/2,margin,top-base);
+      const glass=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({
+        color:'#ffe6b1',transparent:true,opacity:.32,depthWrite:false
+      }));
+      glass.position.set(center,(base+top)/2,0);
+      glass.scale.set(span,top-base,.028);
+      group.add(glass);
+      for(const y of [base,1.77,2.31,2.86,top]) panel(cedar,0,y,span+.12,.052,.13,.08);
+      for(let i=0;i<=6;i++) panel(cedar,(i/6-.5)*span,(base+top)/2,.054,top-base,.13,.08);
+      panel('#b68673',0,base-.042,span+.17,.089,.15,.32);
+    } else panel(paper,0,ceilingHeight/2,length,ceilingHeight);
+    if(!door) {
+      panel(rose,0,.43,length,.76,.11,.055);
+      panel(cedar,0,.88,length,.08,.14,.067);
+      panel(cedar,0,.10,length,.14,.14,.065);
+      for(let i=1;i<length/.47;i++) panel('#e8b3a4',i*.47-length/2,.46,.028,.54,.145,.029);
+    }
+    panel(cedar,0,ceilingHeight-.09,length,.19,.116,.25);
+  }
+}
+
+function bakeryCameraWalls() {
+  const panels=[
+    ...sideWalls,
+    ...wall.slice(1).map((p,i)=>({a:[wall[i].x,wall[i].z],b:[p.x,p.z]}))
+  ];
+  return panels.flatMap(({a,b,door})=>{
+    const count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.32));
+    return Array.from({length:count+1},(_,i)=>({
+      x:(a[0]+(b[0]-a[0])*i/count)*roomScale.x,
+      z:(a[1]+(b[1]-a[1])*i/count)*roomScale.z,
+      w:.23,d:.23,bottom:door?2.72:0,h:ceilingHeight
+    }));
+  });
+}
+
 function makeRoom(scene) {
   const architecture=roomGroup(scene);
   curvedBakery(architecture);
+  enclosedWalls(architecture);
 
   for(const x of [-5.77,-2.28,1.44,5.08]) {
     box(architecture,'#855961',x,1.99,-4.96,.14,3.69,.17);
@@ -556,7 +640,7 @@ const materials=Object.fromEntries(Object.entries({
   glassWarm:'#f2d1a8',glassCool:'#b2c3d6',ovenWarm:'#ca7660',ovenCool:'#4a4357',signWarm:'#fbd08b',signCool:'#dfb2a7'
 }).map(([key,color])=>[key,new THREE.MeshToonMaterial({color,gradientMap:shadeRamp})]));
 
-export function createWorld(host) {
+export async function createWorld(host) {
   const renderer=new THREE.WebGLRenderer({ antialias:true, alpha:false });
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.shadowMap.enabled=true;
@@ -586,12 +670,6 @@ export function createWorld(host) {
   scene.add(bakery);
   const repair=makeRoom(bakery);
   const cookieHead=makeCookie(bakery);
-  const entry=roomGroup(bakery);
-  for(const x of [4.69,6.58]) {
-    box(entry,'#885966',x,1.41,5.54,.13,2.82,.15);
-    box(entry,'#c7978b',x,.14,5.54,.32,.27,.30);
-  }
-  noren(entry,{x:5.635,y:2.85,z:5.54,width:2.07,height:.56,color:'#8f506d',marks:['','桜','']});
   const garden=new THREE.Group();
   bakery.add(garden);
   garden.scale.set(roomScale.x,1,roomScale.z);
@@ -600,7 +678,10 @@ export function createWorld(host) {
   scene.add(village);
   const updateVillage=makeVillage(village);
   village.visible=false;
-  const cat=makeCat(scene,{ coat:'#fffcf2',bib:'#fff8e9',eyes:'#d6a750',size:1.18,spotted:true });
+  const cat=await makeOreoRig(scene).catch(error=>{
+    console.warn('Using the lightweight cat model.',error);
+    return makeCat(scene,{coat:'#fffcf2',bib:'#fff8e9',eyes:'#d6a750',size:1.18,spotted:true});
+  });
   const sparkles=new THREE.Group();
   const sparkShape=new THREE.OctahedronGeometry(.095);
   for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
@@ -615,19 +696,19 @@ export function createWorld(host) {
   const cameraAim=point(0,0,0),desired=point(0,0,0),focus=point(0,0,0);
   const cameraRay=new THREE.Ray();
   const obstruction=point(0,0,0);
-  let width=1,height=1,area='bakery',yaw=.70,pitch=.46,armClearance=null;
+  let width=1,height=1,area='bakery',yaw=.57,pitch=.36,armClearance=null;
   const boxes=entries=>entries.map(({x,z,w,d,h,bottom=-.12})=>new THREE.Box3(
     point(x-w,bottom,z-d),point(x+w,h,z+d)
   ));
   const bakeryObstacles=boxes([
-    ...furniture,
-    ...wall.filter((_,i)=>i%3===0).map(({x,z})=>({x:x*roomScale.x,z:z*roomScale.z,w:.38,d:.28,h:3.85}))
+    ...furniture.map(item=>item.id==='cookie'?{...item,w:.62,d:.54}:item),
+    ...bakeryCameraWalls()
   ]);
   const villageCameraBoxes=boxes(villageObstacles);
 
   function view() {
     camera.aspect=width/height;
-    camera.fov=area==='bakery'?(camera.aspect<.8?78:64):(camera.aspect<.8?72:56);
+    camera.fov=area==='bakery'?(camera.aspect<.8?81:67):(camera.aspect<.8?72:56);
     camera.updateProjectionMatrix();
   }
 
@@ -643,6 +724,9 @@ export function createWorld(host) {
     cameraRay.origin.copy(focus);
     cameraRay.direction.copy(desired).sub(focus).normalize();
     let clear=arm;
+    if(area==='bakery' && cameraRay.direction.y>0) {
+      clear=Math.min(clear,(ceilingHeight-.22-focus.y)/cameraRay.direction.y);
+    }
     for(const box of area==='village'?villageCameraBoxes:bakeryObstacles) {
       if(box.containsPoint(focus) || !cameraRay.intersectBox(box,obstruction)) continue;
       const hit=obstruction.distanceTo(focus);
@@ -675,7 +759,7 @@ export function createWorld(host) {
     setArea(next,actor) {
       area=next;
       yaw=next==='bakery'?.78:-1.39;
-      pitch=next==='bakery'?.46:.40;
+      pitch=next==='bakery'?.36:.40;
       armClearance=null;
       bakery.visible=next==='bakery';
       village.visible=!bakery.visible;

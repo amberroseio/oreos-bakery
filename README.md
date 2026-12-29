@@ -7,13 +7,17 @@ A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* des
 - On phones and tablets, drag the left thumbstick to move and tap Hop on the right. A separate action appears when you reach a station. Use the top buttons for the Notebook, sound and pause.
 - On a keyboard, move with WASD or the arrows, hop with Space, and press E to use a nearby station.
 - The camera follows close behind Oreo. Drag the scene to look around. Tap the ground to walk there, or open Places to go straight to a station.
-- Follow the lantern path at the curved bakery entrance to Village lane and Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
-- Move the bowl to catch ingredients. Whisk in smooth circles, turn the oven dial to the recipe heat, then drag the tray out. The arrow keys work on the bowl and oven dial, and you can tap Whisk at a steady pace.
+- Use the bakery doorway to step out to Sakura Village. Cross the bridge, visit the tea house, and explore the natural stone onsen and hillside temple. The village map also lets you navigate to each landmark.
+- Move the bowl to catch recipe ingredients and dodge the extras. Whisk in smooth circles or tap Whisk steadily. Start the oven and pull the tray when the rising thermometer reaches the recipe mark.
 - Sell batches at the counter. Restore the bakery by fitting stained-glass panes, reconnecting heat pipes, and balancing the hanging sign.
 - Progress is saved in the browser. Toggle baking sound effects in the Notebook.
 - Open Story scenes in the Notebook to replay unlocked scenes with Cookie and Oreo.
 
-Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s rigged cat model and walk animation. WebGL 2 is required. The Three.js license is included in `vendor`.
+Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s newer articulated cat rig and motion clips with an Oreo-specific coat and anime shading. WebGL 2 is required. The Three.js license is included in `vendor`.
+
+## Character and scenery
+
+The reauthored Oreo model in `models/` was built from the Lila & Tiger creature pipeline with Oreo’s coat, markings and face colors. `oreo-rig.js` plays its distance-driven gait and hop clips with a soft contact shadow. Sakura Village uses layered spring canopies, painted blossom sprays and framed Japanese storefronts.
 
 ## Village layout
 

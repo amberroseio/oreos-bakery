@@ -211,48 +211,19 @@ dialog.baking-panel{width:min(633px,calc(100% - 22px));background:#fff5e8;paddin
 .oven-mark::before{content:'◆';position:absolute;left:50%;top:-10px;transform:translateX(-50%);color:#744455;font:12px/1 system-ui}
 .baking-panel .oven-take{width:100%;min-height:46px}
 
-/* Illustrated counter and story scenes */
-.counter-view footer{display:none}
-#counter,.painting,.painting img,#glitter{position:absolute;inset:0;width:100%;height:100%}
-#counter{background:#472631}
-.painting img{object-fit:cover;object-position:51% 42%}
-.painting:after{content:"";position:absolute;inset:0;background:linear-gradient(#49221f55,transparent 18%,transparent 61%,#381727de)}
-#glitter{pointer-events:none}
-#glitter i{position:absolute;color:#fffad6;text-shadow:0 0 6px gold,0 0 13px #ffaf39;opacity:0}
-@media(prefers-reduced-motion:no-preference){
-  #glitter i{animation:shine 3.6s ease-out infinite}
-}
-@keyframes shine{0%,65%,100%{opacity:0;transform:translateY(0) scale(.2)}32%{opacity:1;transform:translateY(-18px) scale(1)}65%,100%{transform:translateY(-50px) scale(.3)}}
-.counter-menu{position:absolute;inset:auto 0 max(4dvh,env(safe-area-inset-bottom)) 0;text-align:center;color:#fff8e8;padding:0 14px}
-.counter-line{font:600 clamp(19px,2.3vw,32px)/1.22 Georgia,serif;text-shadow:0 2px 5px #32111c,0 1px 12px #39101c}
-.counter-line strong{display:block;font:800 12px/1.8 system-ui;text-transform:uppercase;letter-spacing:.2em;color:#ffda9c}
-.counter-actions{display:flex;gap:10px;justify-content:center;margin-top:18px}
-.counter-actions button{min-height:48px;padding:10px 22px;font-size:1rem;box-shadow:0 4px 0 #542435;color:var(--ink)}
-.counter-actions .primary{background:#ffda98;border:1px solid #fff0c4}
-.counter-actions button:hover{background:#fff0cb;transform:translateY(-2px)}
-#return-counter{position:absolute;top:66px;right:16px;min-height:42px}
-.counter-view #toast{bottom:32%}
-dialog.story-panel{width:min(960px,96vw);padding:0;overflow:auto;background:#fff7ea}
-.story-panel .panel-top{position:absolute;z-index:1;top:12px;left:14px;right:14px}
+/* Full-screen story stills, with the dialogue below the characters. */
+dialog.story-panel{max-width:none;max-height:none;width:100vw;height:100dvh;border:none;border-radius:0;padding:0;background:#321d2b;color:#fff4de}
+.story-panel .panel-top{position:absolute;inset:15px 16px auto;z-index:2}
 .story-panel .panel-top .small{background:#482030cc;color:#fff6df;padding:6px 12px;border-radius:20px}
-.story-panel h2{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
-.story-panel .story-art{height:min(58dvh,55vw);border:0;border-radius:0;object-position:50% 41%}
-.story-panel .story-dialogue{margin:-18px 0 0;border:none;border-radius:20px 20px 0 0;padding:18px 5% 23px;box-shadow:none}
-.story-panel .story-dialogue p{font:500 clamp(17px,2vw,22px)/1.38 Georgia,serif}
+.story-panel h2{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.story-panel .story-art{position:absolute;inset:0;width:100%;height:100%;border:none;border-radius:0;object-fit:cover;object-position:center 41%}
+.story-panel .story-dialogue{position:absolute;inset:auto 0 0;margin:0;padding:10vh 9vw max(5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#301524e8 45%);border:none;box-shadow:none;text-shadow:0 2px 6px #291424}
+.story-panel .story-dialogue .small{background:none;color:#ffd291;padding:0;font-size:.9rem}
+.story-panel .story-dialogue p{font:500 clamp(18px,2.2vw,29px)/1.36 Georgia,serif;color:#fff6e4;max-width:58ch;margin:7px 0 16px}
+.story-panel .story-dialogue button{background:#ffdc98;color:#402130;min-height:46px}
 @media(max-aspect-ratio:1/1){
-  .painting{height:min(80dvh,115vw);top:50%;transform:translateY(-60%)}
-  .painting:after{background:linear-gradient(#472631,transparent 19%,transparent 72%,#472631)}
-  .counter-menu{bottom:max(6dvh,env(safe-area-inset-bottom))}
-  .counter-actions{flex-wrap:wrap;gap:12px}
-  .counter-actions button{font-size:.9rem;padding:9px 16px}
-  .counter-actions .primary{flex-basis:100%;max-width:350px}
-  .counter-line{max-width:28ch;margin:auto;font-size:clamp(19px,5vw,27px)}
-  .story-panel .story-art{height:min(49dvh,89vw)}
+  .story-panel .story-art{height:68%}
+  .story-panel .story-dialogue{background:linear-gradient(transparent,#321d2b 28%);padding:15dvh 6vw 5dvh;min-height:49%}
 }
-@media(max-height:500px){
-  .counter-menu{bottom:12px}
-  .counter-line strong{display:none}
-  .counter-actions{margin-top:8px}
-  .counter-actions button{min-height:40px;font-size:.88rem;padding:6px 13px}
-  .painting img{object-position:50% 36%}
-}
+@media(max-height:450px){.story-panel .story-dialogue{padding:8vh 5vw 2vh}.story-panel .story-dialogue p{font-size:16px;margin:3px 0}}
+.story-panel .close{color:#602b44}

@@ -62,6 +62,7 @@ export function noren(parent,{x=0,y,z,width,height,color,marks}) {
     });
     const panel=new THREE.Mesh(fabric,material);
     panel.position.set((index+.5)*panelWidth-width/2,-height/2,0.021);
+    panel.userData.finish='cloth';
     panel.receiveShadow=true;
     group.add(panel);
   }

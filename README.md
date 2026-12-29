@@ -1,11 +1,9 @@
 # Oreo’s Bakery
 
-An illustrated, anime-inspired browser game based on the handwritten *Oreo’s Bakery* design. Play as Oreo, a white cat with small black spots and a black tip on her left ear. Discover Purrfect Baking, teach Cookie to bake, sell pastries, and repair the bakery.
+A 3D, anime-inspired browser game based on the handwritten *Oreo’s Bakery* design. Play as Oreo, a white cat with small black spots and a black tip on her left ear. Discover Purrfect Baking, teach Cookie to bake, sell pastries, and repair the bakery.
 
 [Play Oreo’s Bakery](https://amberroseio.github.io/oreos-bakery/)
 
-- Follow Cookie’s suggestions at the illustrated kitchen counter to finish the story without walking between stations. Use Places to pick any station directly.
-- Choose **Explore 3D** to roam and **Kitchen view** to return.
 - On phones and tablets, drag the left thumbstick to move and tap Hop on the right. A separate action appears when you reach a station. Use the top buttons for the Notebook, sound and pause.
 - On a keyboard, move with WASD or the arrows, hop with Space, and press E to use a nearby station.
 - The camera follows close behind Oreo. Drag the scene to look around. Tap the ground to walk there, or open Places to go straight to a station.
@@ -15,7 +13,7 @@ An illustrated, anime-inspired browser game based on the handwritten *Oreo’s B
 - Progress is saved in the browser. Toggle baking sound effects in the Notebook.
 - Open Story scenes in the Notebook to replay unlocked scenes with Cookie and Oreo.
 
-Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s newer articulated cat rig and motion clips with an Oreo-specific coat and anime shading. Only 3D exploration requires WebGL 2. The Three.js license is included in `vendor`.
+Run locally from this folder with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://127.0.0.1:8000). The game uses the same locally bundled Three.js engine as The Great Divide and Lila & Tiger and adapts Lila & Tiger’s newer articulated cat rig and motion clips with an Oreo-specific coat and anime shading. WebGL 2 is required. The Three.js license is included in `vendor`.
 
 ## Character and scenery
 
@@ -48,3 +46,7 @@ The baking minigames use an illustrated countertop and mixing bowl. The recipe s
 > Create original landscape 3:2 Japanese anime game background for a playable baking minigame, hand-drawn clean ink linework and attentive hand-painted rendering of real pastry ingredients. Use attached Oreo’s Bakery cover as the character design reference only. In a cozy Japanese village bakery, Cookie, the same pink-haired blue-eyed girl with cream hair bow and her blue pajamas, wears a rose-pink apron over them and puts down a folded recipe card at the far right behind a wooden counter. Oreo, her small white cat with a few black spots, golden eyes and a black tip on her anatomical left ear, peeks up at the far left, smaller than the girl. Sun through a wood lattice window, flour jar and eggs at one edge, strawberry slices and a folded fabric cloth at the other edge, mint and sugar-pink ceramic bowls on the shelves. Composition carefully designed so the central 52% width and foreground has an open warm light wooden tabletop with minimal texture and no objects, reserved for moving UI game pieces. Medium kitchen counter height as if the player leaned close, warm golden sunlight, strawberry and mint accents, cozy tactile anime cooking atmosphere. No typography, interface, frames, captions, marks, logos, or watermark.
 
 > Single game sprite, isolated with a genuinely transparent background. Exact overhead orthographic view straight down into one round rose-pink ceramic baking bowl full of pale golden cookie batter. Original Japanese anime cooking game art, carefully hand-painted and cel shaded, cream glazed inner rim and a subdued dark rose outer rim, smooth buttery batter with just a few gentle broad swirls. Circle centered at exactly the middle of a square canvas, approximately 84% of the square width. Precise symmetrical circle silhouette, no cast shadow outside the bowl, no borders around image, no utensils, no hands, no text, no glow or props. Texture and color beneath an interactive digital whisk, with a low-detail center so the player can read motion.
+
+The opening story appears automatically. Continue to explore the 3D bakery. The Notebook lets you replay illustrated scenes.
+
+The 3D environment uses Three.js standard materials. The two 1024-square texture atlases in `textures/` use the Lila & Tiger `art/matter.mjs` procedural generator with tile size 256. Normal slopes are in matter_n, tone and roughness in matter_c. The second UV set keeps relief independent of illustrations and painted details. Character shading remains separate.

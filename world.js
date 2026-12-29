@@ -1,8 +1,9 @@
+import { finish, surfaces } from './surfaces.js?v=cedar2';
 import * as THREE from './vendor/three.module.min.js';
 import { makeCat, shape } from './cats.js?v=movement';
 import { makeOreoRig } from './oreo-rig.js';
-import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=shop';
-import { noren } from './fabric.js';
+import { makeGardenBackdrop, makeVillage, villageObstacles } from './village.js?v=cedar2';
+import { noren } from './fabric.js?v=cedar2';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 24, 16);
@@ -23,11 +24,12 @@ outlines.onBeforeCompile = shader => {
 const inkEdges = new THREE.LineBasicMaterial({color:'#6f4252',transparent:true,opacity:.58});
 const boxEdges = new THREE.EdgesGeometry(cube);
 
-function celShade(scene, cookie) {
+function celShade(scene, cookie, applyFinish) {
   const converted = new Map();
   const characterMeshes=[];
   scene.traverse(mesh => {
     if(!mesh.isMesh || !mesh.material.isMeshStandardMaterial) return;
+    if(applyFinish(mesh)) return;
     const source=mesh.material;
     if(!converted.has(source)) {
       converted.set(source,new THREE.MeshToonMaterial({
@@ -63,17 +65,19 @@ function batchVillage(group) {
   group.updateMatrixWorld(true);
   const batches=new Map();
   group.traverse(mesh=>{
-    if(!mesh.isMesh || !mesh.material.isMeshToonMaterial || mesh.userData.animated) return;
+    if(!mesh.isMesh || !(mesh.material.isMeshToonMaterial || mesh.userData.finish) || mesh.material.map || mesh.userData.animated) return;
     const key=mesh.material.id+':'+mesh.castShadow;
     if(!batches.has(key)) batches.set(key,[]);
     batches.get(key).push(mesh);
   });
   for(const meshes of batches.values()) {
     if(meshes.length<2) continue;
-    const positions=[],normals=[];
+    const positions=[],normals=[],uvs=[];
+    const local=group.matrixWorld.clone().invert();
     for(const mesh of meshes) {
       const geometry=mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-      geometry.applyMatrix4(mesh.matrixWorld);
+      geometry.applyMatrix4(local.clone().multiply(mesh.matrixWorld));
+      if(geometry.attributes.uv1) for(const value of geometry.attributes.uv1.array) uvs.push(value);
       for(const value of geometry.attributes.position.array) positions.push(value);
       for(const value of geometry.attributes.normal.array) normals.push(value);
       geometry.dispose();
@@ -82,6 +86,7 @@ function batchVillage(group) {
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    if(uvs.length) geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(uvs,2));
     const joined=new THREE.Mesh(geometry,meshes[0].material);
     joined.castShadow=meshes[0].castShadow;
     joined.receiveShadow=true;
@@ -220,6 +225,7 @@ function curvedBakery(scene) {
   const floor=shape(scene,boards,'#fff5e8',0,.003,0,1,1,1);
   floor.material=floor.material.clone();
   floor.material.map=floorTexture();
+  finish(floor,'wood');
   floor.castShadow=false;
 
   const top=()=>ceilingHeight;
@@ -236,6 +242,7 @@ function curvedBakery(scene) {
     const mesh=shape(scene,geometry,color,0,0,0,1,1,1);
     mesh.material=mesh.material.clone();
     mesh.material.side=THREE.DoubleSide;
+    finish(mesh,depth?'wood':'plaster');
     mesh.castShadow=false;
   }
   band('#f4d5b6',()=>.01,top,0);
@@ -435,6 +442,7 @@ function enclosedWalls(parent) {
   const ceiling=shape(parent,lid,'#b98672',0,ceilingHeight,0,1,1,1);
   ceiling.material=ceiling.material.clone();
   ceiling.material.side=THREE.DoubleSide;
+  finish(ceiling,'wood');
   ceiling.castShadow=false;
   for(const x of [-5,-2.52,0,2.52,5]) {
     const rafter=box(parent,cedar,x,ceilingHeight-.15,-.43,.18,.23,9.70);
@@ -500,6 +508,60 @@ function bakeryCameraWalls() {
   });
 }
 
+function furnishings(room) {
+  // A recessed bread hutch behind the mixing table.
+  box(room,'#79444a',.03,1.84,-5.26,3.19,3.56,.19);
+  for(const x of [-1.53,1.57]) box(room,wood,x,1.8,-4.96,.13,3.6,.69);
+  for(const y of [.19,1.39,2.25,3.2,3.57]) {
+    box(room,'#a56145',.03,y,-4.97,3.25,.14,.84);
+    box(room,'#dd9963',.03,y+.03,-4.53,3.29,.05,.045);
+  }
+  for(const x of [-.71,.75]) {
+    box(room,'#b67450',x,.79,-4.66,1.4,1.09,.1);
+    box(room,'#96504a',x,.79,-4.59,1.18,.88,.06);
+    box(room,'#c6865c',x,.79,-4.54,1.06,.76,.06);
+    oval(room,'#f7c77e',x*.34,.86,-4.44,.066,.066,.07);
+  }
+  for(const y of [1.46,2.32]) for(let i=0;i<4;i++){
+    const x=-1.04+i*.7;
+    oval(room,i%2?'#d7803c':'#e6984c',x,y+.185,-4.82,.328,.227,.29);
+    for(const d of [-.13,0,.13]){
+      const slash=oval(room,'#ffd990',x+d,y+.32-Math.abs(d)*.34,-4.694,.028,.066,.119);
+      slash.rotation.set(.56,0,-.23);
+    }
+  }
+  // Sunflowers on the sill.
+  const petal=new THREE.SphereGeometry(1,8,6);
+  for(const [base,level] of [[-4.89,1.48],[-3.04,1.48]]){
+    drum(room,'#5f9590',base,level+.16,-4.73,.175,.34);
+    drum(room,'#accabe',base,level+.325,-4.73,.19,.052);
+    for(let i=-1;i<=1;i++){
+      const x=base+.25*i,y=level+(i===0?1.11:.76)+i*.06;
+      line(room,'#577544',[point(base,level+.3,-4.73),point(x,y,-4.61)],.019);
+      for(let j=0;j<13;j++) {
+        const a=j*Math.PI*2/13;
+        shape(room,petal,j%2?'#ffc331':'#ffdf59',x+.132*Math.sin(a),y+.132*Math.cos(a),-4.58,.041,.103,.031).rotation.z=-a;
+      }
+      oval(room,'#88462c',x,y,-4.54,.096,.096,.049);
+      oval(room,'#829844',x+.075,y-.28,-4.6,.065,.136,.048).rotation.z=-.85;
+    }
+  }
+  // Warm light through the lattice, with feathered edges on the boards.
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const pen=canvas.getContext('2d');
+  pen.filter='blur(5px)';
+  pen.fillStyle='#ffde86';
+  pen.transform(.82,0,-.24,.94,132,10);
+  for(let x=0;x<6;x++) for(let y=0;y<4;y++) pen.fillRect(x*80+10,y*120+10,74,111);
+  const light=new THREE.Mesh(new THREE.PlaneGeometry(6.5,4.7),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,opacity:.29,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
+  light.rotation.x=-Math.PI/2;
+  light.position.set(-3.64,.008,-1.21);
+  room.add(light);
+}
+
 function makeRoom(scene) {
   const architecture=roomGroup(scene);
   curvedBakery(architecture);
@@ -543,13 +605,11 @@ function makeRoom(scene) {
     box(architecture,cream,x,2.18,-4.658,.68,.10,.16);
   }
 
-  for(const y of [2.25,3.20]) {
-    box(architecture,wood,-.02,y,-4.87,2.25,.125,.62);
-    for(let i=0;i<4;i++) {
-      const x=-.8+i*.51;
-      drum(architecture,['#edd6ab','#e9a4a7','#a7c6b7','#c5abc3'][i],x,y+.22,-4.78,.128,.36);
-      drum(architecture,cream,x,y+.43,-4.78,.148,.074);
-    }
+  furnishings(architecture);
+  for(let i=0;i<5;i++){
+    const x=-1+i*.50;
+    drum(architecture,['#edd6ab','#e9a4a7','#a7c6b7','#c5abc3','#dfab80'][i],x,3.82,-4.78,.155,.38);
+    drum(architecture,cream,x,4.03,-4.78,.164,.074);
   }
   plant(architecture,-5.86,0,-3.5);
 
@@ -564,6 +624,7 @@ function makeRoom(scene) {
   const workbench=roomGroup(scene,'bake');
   table(workbench,0,-.65,3.2,1.84,1.25,cream,'#a85f6d');
   const bowl = shape(workbench,bowlShape,'#8bb8ad',-.52,1.54,-.63,.43,.45,.43);
+  finish(bowl,'ceramic');
   bowl.material = bowl.material.clone();
   bowl.material.side=THREE.DoubleSide;
   drum(workbench,'#f6daa8',-.52,1.47,-.63,.35,.04);
@@ -594,7 +655,7 @@ function makeRoom(scene) {
     drum(counter,'#f7e0c8',3.68,1.161,1.71+i*.43,.19,.06);
     oval(counter,'#ab675e',3.68,1.23,1.71+i*.43,.13,.052,.136);
   }
-  const caseGlass=new THREE.MeshBasicMaterial({
+  const caseGlass=new THREE.MeshStandardMaterial({
     color:'#d3f2f0',transparent:true,opacity:.15,depthWrite:false
   });
   for(const [x,y,z,w,h,d] of [
@@ -606,6 +667,7 @@ function makeRoom(scene) {
     const pane=new THREE.Mesh(cube,caseGlass);
     pane.position.set(x,y,z);
     pane.scale.set(w,h,d);
+    finish(pane,'glass');
     counter.add(pane);
   }
   for(const x of [3.29,5.27]) for(const z of [1.24,3.177]) {
@@ -627,18 +689,25 @@ function makeRoom(scene) {
   box(sign,'#9a6a65',.12,-.05,.168,.42,.048,.025);
   box(sign,'#9a6a65',.17,.09,.168,.53,.048,.025);
 
+  architecture.traverse(mesh=>{
+    if(mesh.geometry===cube) finish(mesh,mesh.material.color.getHexString()==='f6dec0'?'plaster':'wood');
+    if(mesh.geometry===cylinder) finish(mesh,mesh.scale.x>2?'cloth':'ceramic');
+  });
+  for(const group of [workbench,counter,shopSign,oven]) group.traverse(mesh=>{
+    if(!mesh.material?.isMeshStandardMaterial || mesh.userData.finish) return;
+    if(group===oven) finish(mesh,mesh.geometry===cylinder || mesh.position.z===.89?'brass':'enamel');
+    else if(mesh.geometry===cube) finish(mesh,'wood');
+    else if(mesh.geometry===cylinder && mesh.scale.y<.1) finish(mesh,'ceramic');
+  });
+  for(const pane of [...glass,ovenGlass]) finish(pane,'glass');
   return repaired => {
     crack.visible=!repaired.includes('window');
-    for(const pane of glass) pane.material = materials[repaired.includes('window') ? 'glassWarm' : 'glassCool'];
-    ovenGlass.material=materials[repaired.includes('oven') ? 'ovenWarm' : 'ovenCool'];
+    for(const pane of glass) pane.material.color.set(repaired.includes('window')?'#fff6bd':'#ffdc9e');
+    ovenGlass.material.color.set(repaired.includes('oven')?'#ca7660':'#4a4357');
     sign.rotation.z=repaired.includes('sign') ? 0 : -.24;
-    signFace.material=materials[repaired.includes('sign') ? 'signWarm' : 'signCool'];
+    signFace.material.color.set(repaired.includes('sign')?'#fbd08b':'#dfb2a7');
   };
 }
-
-const materials=Object.fromEntries(Object.entries({
-  glassWarm:'#f2d1a8',glassCool:'#b2c3d6',ovenWarm:'#ca7660',ovenCool:'#4a4357',signWarm:'#fbd08b',signCool:'#dfb2a7'
-}).map(([key,color])=>[key,new THREE.MeshToonMaterial({color,gradientMap:shadeRamp})]));
 
 export async function createWorld(host) {
   const renderer=new THREE.WebGLRenderer({ antialias:true, alpha:false });
@@ -669,6 +738,9 @@ export async function createWorld(host) {
   const bakery=new THREE.Group();
   scene.add(bakery);
   const repair=makeRoom(bakery);
+  const windowLight=new THREE.PointLight('#ffca83',15,10,1.65);
+  windowLight.position.set(-4.4,3.25,-4.4);
+  bakery.add(windowLight);
   const cookieHead=makeCookie(bakery);
   const garden=new THREE.Group();
   bakery.add(garden);
@@ -686,7 +758,11 @@ export async function createWorld(host) {
   const sparkShape=new THREE.OctahedronGeometry(.095);
   for(let i=0;i<9;i++) shape(sparkles,sparkShape,i%2?'#fff1ba':'#eeb36b',0,0,0,1,1,1);
   scene.add(sparkles);
-  celShade(scene,cookieHead.parent);
+  const applyFinish=await surfaces(renderer).catch(error=>{
+    console.warn('Using untextured surfaces',error);
+    return ()=>false;
+  });
+  celShade(scene,cookieHead.parent,applyFinish);
   batchVillage(village);
   batchVillage(garden);
   const projected=new THREE.Vector3();
@@ -750,6 +826,11 @@ export async function createWorld(host) {
   return {
     ready:repair,
     right,
+    reveal(progress) {
+      yaw=.57-.5*(1-progress)**3;
+      pitch=.36-.19*(1-progress)**3;
+      armClearance=null;
+    },
     bearing(actor,station) { return Math.atan2(station.x-actor.x,actor.z-station.z)+yaw; },
     look(dx,dy) {
       yaw-=dx*.008;

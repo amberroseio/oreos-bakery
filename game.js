@@ -1,6 +1,6 @@
-import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=shop';
-import { villageStations, villageWalkable, villageFloor } from './village.js?v=shop';
-import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=shop';
+import { createWorld, stations as bakeryStations, walkable as bakeryWalkable } from './world.js?v=cedar2';
+import { villageStations, villageWalkable, villageFloor } from './village.js?v=cedar2';
+import { catchIngredients, bakeTray, repairWindow, repairPipes, balanceSign } from './minigames.js?v=cedar2';
 
 import { effect, effectsMuted, prepareEffects, toggleEffects } from './effects.js';
 import { hopDuration, sampleHop } from './cat-motion.js';
@@ -21,7 +21,7 @@ const panel = $('panel');
 const body = $('panel-body');
 const keys = new Set();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const actor = {x:0, y:0, z:2.77, facing:.57, steps:0, moving:false};
+const actor = {x:0, y:0, z:2.77, facing:-2.02, steps:0, moving:false};
 const buttons = new Map();
 const stick=$('move-stick');
 const soundButton=$('sound');
@@ -92,73 +92,6 @@ try {
 let world, playing=false, route=[], destination=null, toastTimer, last=0, magicUntil=0;
 let area='bakery', stations=bakeryStations, walkable=bakeryWalkable;
 let goalStation=null;
-let atCounter=false;
-
-function kitchenView(enabled) {
-  atCounter=enabled;
-  keys.clear();
-  stopStick();
-  route=[];
-  destination=null;
-  actionPrompt.hidden=true;
-  document.body.classList.toggle('counter-view',enabled);
-  $('counter').hidden=!enabled;
-  $('return-counter').hidden=enabled;
-  for(const control of [stick,hopButton,$('stations'),$('room-label'),$('hud-goal')]) control.hidden=enabled;
-  document.body.classList.remove('notebook-open');
-  $('journal').setAttribute('aria-expanded','false');
-  refresh();
-}
-
-$('return-counter').onclick=()=>{
-  if(area==='village') setArea('bakery');
-  kitchenView(true);
-};
-async function explore(village=false) {
-  const button=$('explore');
-  if(button.disabled) return;
-  button.disabled=true;
-  button.textContent='Opening…';
-  try {
-    if(!world) world=await createWorld($('scene'));
-    if(village) setArea('village');
-    kitchenView(false);
-  } catch(error) {
-    console.error(error);
-    toast('3D needs WebGL 2. You can keep baking here.');
-  } finally {
-    button.disabled=false;
-    button.textContent='Explore 3D';
-  }
-};
-
-$('explore').onclick=()=>explore();
-
-function counterChoices(target,title) {
-  const lines={
-    cookie:state.power?'Oreo, can you teach me that sparkling trick?':'Oreo, I need your help to save our bakery.',
-    bake:state.power?'Let’s bake a batch to pay for the repairs.':'Let’s start with butter cookies, Oreo.',
-    sell:'The treats are ready. Shall we open the counter?',
-    window:'We can finally replace the cracked glass!',
-    oven:'We have enough coins to get the oven working properly.',
-    sign:'Let’s hang our sign so everyone can find us.'
-  };
-  $('line').textContent=lines[target] || 'We saved the bakery! What shall we make today?';
-  const next=target || (state.stock.length?'sell':'bake');
-  $('advance').textContent=target?title:next==='sell'?'Sell treats':'Bake again';
-  $('advance').onclick=()=>select(bakeryStations.find(s=>s.id===next));
-  const extra=state.stock.length && next!=='sell'?'sell':'bake';
-  $('extra').hidden=!state.met || extra===next;
-  $('extra').textContent=extra==='sell'?'Sell treats':'Bake';
-  $('extra').onclick=extra==='sell'?sell:bake;
-}
-for(let i=0;i<26;i++) {
-  const star=document.createElement('i');
-  star.textContent='✦';
-  star.style.cssText='left:'+(27+26*Math.random())+'%;bottom:'+(22+25*Math.random())+'%;animation-delay:-'+(Math.random()*4)+'s';
-  $('glitter').append(star);
-}
-
 let hopTime=hopDuration, hopFacing=0,hopForward=0;
 
 function hop() {
@@ -220,7 +153,7 @@ $('journal').addEventListener('click',()=>{
 
 $('map').addEventListener('click',()=>{
   show(area==='village'?'SAKURA VILLAGE':'OREO’S BAKERY','Where to?');
-  copy(atCounter?'Choose a station to use it.':'Choose a place and Oreo will walk there.');
+  copy('Choose a place and Oreo will walk there.');
   const options=node('div','','choices');
   body.append(options);
   for(const station of stations) choice(station.name,()=>{
@@ -278,7 +211,6 @@ function objective() {
 
 function refresh() {
   const [target,title,detail]=objective();
-  counterChoices(target,title);
   $('coins').textContent=state.coins;
   $('goal').textContent=title;
   $('goal-copy').textContent=detail;
@@ -320,13 +252,13 @@ function show(label,title) {
   panel.scrollTop=0;
 }
 
+let revealStart=null;
 function backToBakery() { panel.close(); }
 $('close').addEventListener('click',backToBakery);
 panel.addEventListener('close',()=>{ keys.clear(); });
 $('guide').addEventListener('click',showControls);
 function showControls() {
   show('CONTROLS','How to play');
-  copy('Follow Cookie’s suggestions at the counter. Places opens any station. Choose Explore 3D to walk around, then Kitchen view to return.');
   copy('Drag the left stick or use WASD to move. Tap Hop or press Space to hop. When you reach a station, tap the action button or press E.');
   copy('Talk to Cookie, then use the baking table. Catch the ingredients, whisk the batter, then pull your tray out at the recipe heat. Sell batches for coins. Complete the three repair puzzles to save the bakery.');
   copy('Drag the scene to look around. Tap a place on screen or use the Places menu to walk there. Take Village lane to head outside. Your bakery progress saves in this browser.');
@@ -663,17 +595,6 @@ function pathTo(start,end) {
 
 function select(station) {
   if(!playing || panel.open) return;
-  if(atCounter) {
-    if(station.id==='outside') {
-      explore(true);
-      return;
-    }
-    if(station.id==='cookie') cookie();
-    else if(station.id==='bake') bake();
-    else if(station.id==='sell') sell();
-    else repairStation(station.id);
-    return;
-  }
   route=pathTo(actor,station);
   if(route.length) destination=station;
   else {
@@ -716,7 +637,7 @@ const getNear=()=>stations.reduce((nearest,station)=>{
 
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',event=>{
-  if(atCounter || !playing || panel.open || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(!playing || panel.open || event.altKey || event.metaKey || event.ctrlKey) return;
   if(event.code==='KeyQ' || event.code==='KeyR') world.look(event.code==='KeyQ'?15:-15,0);
   if(movement.has(event.code)) {
     event.preventDefault();
@@ -792,7 +713,7 @@ function updateActor(dt) {
 function frame(now) {
   const dt=Math.min(.12,(now-last)/1000);
   last=now;
-  if(playing && !atCounter && !panel.open) {
+  if(playing && !panel.open) {
     if(hopTime<hopDuration) {
       const previous=actor.hop?.air || 0;
       hopTime=Math.min(hopDuration,hopTime+dt);
@@ -805,6 +726,11 @@ function frame(now) {
     } else hopForward=0;
     actor.lift=actor.hop?.lift || 0;
     updateActor(dt);
+    if(revealStart!==null) {
+      const t=Math.min(1,(now-revealStart)/1800);
+      if(!actor.moving && area==='bakery') world.reveal(t);
+      if(t>=1 || actor.moving || area!=='bakery') revealStart=null;
+    }
     actor.y=(area==='village'?villageFloor(actor.x,actor.z):0)+actor.lift;
     world.render(actor,now/1000,reduced.matches,now<magicUntil);
     const near=destination ? null : getNear();
@@ -819,7 +745,7 @@ function frame(now) {
       const [x,y]=world.project(station.mx,station.my,station.mz);
       const half=button.offsetWidth/2;
       const clearOfGoal=x+half<hud.left || x-half>hud.right || y+17<hud.top || y-17>hud.bottom;
-      const visible=clearOfGoal && x>half+2 && x<scene.clientWidth-half-2 && y>61 && y<scene.clientHeight-23;
+      const visible=(near===station || station===goalStation || area==='village') && clearOfGoal && x>half+2 && x<scene.clientWidth-half-2 && y>61 && y<scene.clientHeight-23;
       button.style.visibility=visible?'visible':'hidden';
       button.style.left=x+'px';
       button.style.top=y+'px';
@@ -830,6 +756,7 @@ function frame(now) {
 }
 
 try {
+  world=await createWorld($('scene'));
   for(const station of [...bakeryStations,...villageStations]) {
     const button=node('button',station.name,'station');
     button.type='button';
@@ -853,6 +780,7 @@ try {
     lookDrag.moved=true;
     lookDrag.x=event.clientX;
     lookDrag.y=event.clientY;
+    revealStart=null;
     world.look(dx,dy);
   });
   for(const type of ['pointerup','pointercancel']) window.addEventListener(type,event=>{
@@ -875,14 +803,27 @@ try {
     playing=true;
     document.body.classList.add('playing');
     for(const control of [$('journal'),$('map'),$('story'),quickSound,$('pause'),hopButton]) control.hidden=false;
-    kitchenView(true);
+    stick.hidden=false;
     $('intro').hidden=true;
+    $('stations').hidden=false;
+    $('room-label').hidden=false;
+    $('hud-goal').hidden=false;
     document.querySelector('.stage').focus({preventScroll:true});
+    panel.addEventListener('close',()=>{
+      if(!reduced.matches) revealStart=performance.now();
+    },{once:true});
+    if(!state.met) cookie();
+    else {
+      const [,task]=objective();
+      cutscene({...stories.partners,label:'BACK AT THE BAKERY',title:'Welcome back, Oreo!',
+        line:'“There you are, Oreo! '+(state.repaired.length===3?'The bakery is open. Let’s make something delicious.':'I saved your place in the recipe book.')+'”'},
+        'Continue · '+task,backToBakery);
+    }
   });
   requestAnimationFrame(frame);
 } catch (error) {
   $('start').hidden=true;
   $('load-error').hidden=false;
-  $('load-error').textContent='The kitchen could not open. Please reload the game.';
+  $('load-error').textContent='The 3D bakery could not open. Try a browser with WebGL 2 enabled.';
   console.error(error);
 }

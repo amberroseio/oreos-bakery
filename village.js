@@ -1,6 +1,7 @@
+import { finish } from './surfaces.js?v=cedar2';
 import * as THREE from './vendor/three.module.min.js';
 import { shape } from './cats.js?v=movement';
-import { noren } from './fabric.js';
+import { noren } from './fabric.js?v=cedar2';
 
 export const villageStations = [
   {id:'home', name:'Oreo’s Bakery', x:-7.3, z:4.0, mx:-7.3, my:3.7, mz:2.95},
@@ -37,7 +38,7 @@ const stoneGeometry=new THREE.IcosahedronGeometry(1,1);
 const sphere=new THREE.SphereGeometry(1,16,12);
 const cylinder=new THREE.CylinderGeometry(1,1,1,20);
 const tapered=new THREE.CylinderGeometry(.65,1,1,12);
-const box=(p,c,x,y,z,w,h,d)=>shape(p,boxGeometry,c,x,y,z,w,h,d);
+const box=(p,c,x,y,z,w,h,d)=>finish(shape(p,boxGeometry,c,x,y,z,w,h,d),'wood');
 const rock=(p,c,x,y,z,w,h,d)=>shape(p,stoneGeometry,c,x,y,z,w,h,d);
 const oval=(p,c,x,y,z,w,h,d)=>shape(p,sphere,c,x,y,z,w,h,d);
 const drum=(p,c,x,y,z,w,h,d=w)=>shape(p,cylinder,c,x,y,z,w,h,d);
@@ -47,14 +48,16 @@ const rand=i=>((Math.sin(i*157.21)*43758.5453)%1+1)%1;
 
 function tube(group,color,points,radius) {
   const curve=new THREE.CatmullRomCurve3(points);
-  return shape(group,new THREE.TubeGeometry(curve,24,radius,7),color,0,0,0,1,1,1);
+  const tube=shape(group,new THREE.TubeGeometry(curve,24,radius,7),color,0,0,0,1,1,1);
+  return color===bark?finish(tube,'bark'):tube;
 }
 
 function groundShape(group,color,coordinates,height) {
   const outline=new THREE.Shape(coordinates.map(([x,z])=>new THREE.Vector2(x,-z)));
   const geometry=new THREE.ShapeGeometry(outline);
   geometry.rotateX(-Math.PI/2);
-  return shape(group,geometry,color,0,height,0,1,1,1);
+  const kind=height===-.038?'meadow':height===-.025 || height>0?'water':'stone';
+  return finish(shape(group,geometry,color,0,height,0,1,1,1),kind);
 }
 
 function place(parent,x,z) {
@@ -83,6 +86,7 @@ function roof(parent,width,depth,y,color,temple=false) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const sheet=shape(parent,geometry,color,0,0,0,1,1,1);
+  finish(sheet,'slate');
   sheet.material=sheet.material.clone();
   sheet.material.side=THREE.DoubleSide;
   for(let i=0;i<=12;i++) {
@@ -113,7 +117,7 @@ function lantern(group,x,y,z) {
 function shop(parent,x,z,accent,bakery) {
   const group=place(parent,x,z);
   box(group,'#c98c79',0,.15,0,4.78,.30,3.67);
-  box(group,ivory,0,1.62,0,4.38,2.86,3.35);
+  finish(box(group,ivory,0,1.62,0,4.38,2.86,3.35),'plaster');
   for(const side of [-1,1]) {
     box(group,bark,side*2.14,1.56,1.68,.18,2.9,.18);
     box(group,bark,side*2.14,1.56,-1.67,.18,2.9,.18);
@@ -283,7 +287,7 @@ function onsen(parent) {
   groundShape(group,'#a4d2bb',rim.map(([x,z])=>[x*.78,z*.73]),.040);
   rim.forEach(([x,z],i)=>{
     const size=.33+rand(i+15)*.28;
-    rock(group,['#8d8990','#a7a199','#b3a69b'][i%3],x,.13,z,size,.18+rand(i)*.25,size*.76);
+    finish(rock(group,['#8d8990','#a7a199','#b3a69b'][i%3],x,.13,z,size,.18+rand(i)*.25,size*.76),'stone');
   });
   for(let i=0;i<8;i++) {
     const x=(rand(i+11)-.5)*2.9,z=(rand(i+54)-.5)*1.75;
@@ -334,6 +338,7 @@ export function makeVillage(group) {
   for(let i=0;i<40;i++) {
     const z=-10.2+rand(i+79)*20.6,x=(rand(i+19)-.5)*3.2;
     const sparkle=box(group,i%3?'#acd6cb':'#cee5d6',x,-.01,z,.15+rand(i+29)*.48,.009,.038);
+    delete sparkle.userData.finish;
     sparkle.castShadow=false;
     sparkle.userData.animated=true;
     glints.push({mesh:sparkle,z});
@@ -343,7 +348,7 @@ export function makeVillage(group) {
       const z=-9.9+i*1.05;
       if(Math.abs(z-3.25)<1.20) continue;
       const x=side*(1.88+rand(i+side)*.26);
-      rock(group,i%3?'#a3a49a':'#9b8f98',x,.036,z,.17+rand(i)*.15,.14,.28+rand(i+15)*.13);
+      finish(rock(group,i%3?'#a3a49a':'#9b8f98',x,.036,z,.17+rand(i)*.15,.14,.28+rand(i+15)*.13),'stone');
     }
     const sidePath=[[2.2,2.48],[5.3,3.21],[7.4,3.19],[8.35,3.19],[9.4,1.0],[9.1,-1.82],[8.08,-3.65],[7.34,-4],[6.59,-3.2],[7.76,-1.73],[7.8,1.88],[6.53,1.97],[4.85,2.21],[2.20,1.95]];
     groundShape(group,side===1?'#e4c797':'#e2c495',sidePath.map(([x,z])=>[side*x,z+.66]),-.015);
